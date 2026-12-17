@@ -1,0 +1,106 @@
+{
+  "firmware": "0.1.1-diag",
+  "timeout_policy": "inherited 5 seconds retained pending owner decision",
+  "changes": [
+    {
+      "path": ".gitignore",
+      "before_sha256": null,
+      "after_sha256": "03a1b7ca0d1fc102e18a07c1f4f895d5ad48d3d71afd615654f89738abc90681"
+    },
+    {
+      "path": "CHANGELOG.md",
+      "before_sha256": null,
+      "after_sha256": "d33cee1afd9abe3f43757f3e6aa38d277acfec49084d7548b7eb1de08f50068e"
+    },
+    {
+      "path": "PROTOCOL.md",
+      "before_sha256": "0e10754ca314cad1cc80aca4268705b1373826156ddc3ac7b83fbc1c829f357e",
+      "after_sha256": "f35c2b900ea92aaabfb14ec406ce9db442d99df0a54bf348841ccf361e9c10f0"
+    },
+    {
+      "path": "README.md",
+      "before_sha256": "88e8b384059767e1a5be0eefdbdf1532715c068cfe6630b648882f0b532eeb67",
+      "after_sha256": "160722ff44ee7f2c97b9940d342183a0136406f66f0ac6c70e75179e87719b7e"
+    },
+    {
+      "path": "THIRD_PARTY.md",
+      "before_sha256": "0bd069bb12e0484eafe75ae30b4e89f27ed16e94078282a7844993695d4274ff",
+      "after_sha256": "63e1a93f1347a1394cf92ee9828315d1e3358132e97fea48c70d8d2a4341dfaf"
+    },
+    {
+      "path": "VALIDATION.md",
+      "before_sha256": "dc50e25a973895226555c34b0fd19c722954a4e988d5f554d2a508262e95e3da",
+      "after_sha256": "ba4cc222e68163da12767f0bc7c1d9c7efdc4b60fc35f9b01d58ad6bcc75d53f"
+    },
+    {
+      "path": "docs/LUFA_COMPATIBILITY.md",
+      "before_sha256": null,
+      "after_sha256": "ee0743ccfbc1afc9b76bdb4a22c45b2b98616d296699c0e98f4ec226e87f3a8d"
+    },
+    {
+      "path": "docs/SPECIFICATION.md",
+      "before_sha256": "255a3736cae29edaf10d1371616431425a5340904da483f9b69d689651c16c6b",
+      "after_sha256": "979eb5d3de511b995241f51857b9c604182faec8cb8406474db595bedb5fb60d"
+    },
+    {
+      "path": "firmware/avr/BUILD_AND_PROGRAM.md",
+      "before_sha256": "0b44cfe5846522f9e58f7c8a6639cebf69807a1b62b2ffa6fe76e4f0f8b5114b",
+      "after_sha256": "b6f75e9aa84ef0d75a77450c20dcdb05894489c86b3d8c3c10920f22905e649a"
+    },
+    {
+      "path": "firmware/avr/Makefile",
+      "before_sha256": "29a4c83a39344a687b1b300ee20afb609adc0425d6d0c1bd130c00bede8f49bd",
+      "after_sha256": "3e68aa27833af230982c299e22fdd2dd66664e1cf04c79c2c309dae4e9f5f8cb"
+    },
+    {
+      "path": "firmware/avr/main.c",
+      "before_sha256": "9ba477f58d3dde05981e0c8206a9a512e92e5de51daee0c2175bab507d1a3fd9",
+      "after_sha256": "d8bcbe5b88120f72e530fce66cb57ac3092df852157ab5e1c38462f7c5e4edfa"
+    },
+    {
+      "path": "firmware/core/talon.c",
+      "before_sha256": "7fbc7b5698fde1a7ec61e8fd8d4719f428eae4bbf29f61d15065d954b1a4d983",
+      "after_sha256": "256089f9d7ee5cceb0a21159bdad10913f121157ea3fc1c0e8a99a106cedcf72"
+    },
+    {
+      "path": "firmware/core/talon.h",
+      "before_sha256": "c4087444e42074a15905ebd6ae952af7067d7a64c3446d49a9e431474e289e89",
+      "after_sha256": "894dc63ec947be35b2ba0d159a8a36ff44feb7056e6d952d19d877637bf49223"
+    },
+    {
+      "path": "tests/test_cli.py",
+      "before_sha256": "3a60610773a9781b27ace9b7e8887ece96e629594a27afc0a8c1eaf8a6c6b56b",
+      "after_sha256": "b8ea611b9bcf9044caa3be42f58c6436a35d007fdcfdf0076793cde9b5ce9225"
+    },
+    {
+      "path": "tests/test_core.c",
+      "before_sha256": "c6337539c5f25e9c6fdea2042b4fc9379e36c4c18da1958def25f18aa74091aa",
+      "after_sha256": "9c3ae28782534990be1f560f0037233db27202c9a348c361caba4504d34d3ce9"
+    },
+    {
+      "path": "third_party/lufa/LUFA/Drivers/USB/Class/Device/CDCClassDevice.c",
+      "before_sha256": "47bc508d8d51a02f1b22aae9fc961ffc8a4fbdaf1ed8d6ca7b1283438f9971e2",
+      "after_sha256": "2d80bb8654f0017887e13088c534d8c570e1ff869ed332715347984d6c18e751"
+    },
+    {
+      "path": "third_party/lufa/LUFA/Drivers/USB/Class/Device/CDCClassDevice.h",
+      "before_sha256": "9cdca6844e9b9fae24e567d309ed2b541d424a86f1edd733b381a3b7e83dd828",
+      "after_sha256": "a7276554b06aba7249f826400c18e4dcc52cd54bccf09a8074eb96a1bb6681e7"
+    },
+    {
+      "path": "third_party/lufa/LUFA/Drivers/USB/Core/Events.h",
+      "before_sha256": "d32e836842ca20841dd243013e25bc06bb88132f264bfdf2037f1cf76d78b712",
+      "after_sha256": "34b10686be1c03e94161eaedda6bcf8e09e1f66f9686075ebc639633d9434885"
+    },
+    {
+      "path": "tools/README.md",
+      "before_sha256": "9b0b8998bd040db83c796e0f6c5c77056f79e47d458b2a98cc7008ccae8cb885",
+      "after_sha256": "7da88fe317c77d7f7ef7ab3c1541aef5108393c0c0053f17ed9055b6ff9ca211"
+    },
+    {
+      "path": "tools/talon_cli.py",
+      "before_sha256": "28a3758b3cac6b374ca09d6d44f6788cd17173419be37b6257f536cb2a6bb469",
+      "after_sha256": "92b87c7904914083fcacb79517ac72cbda4151b157a3b6ca3f77d754d276112b"
+    }
+  ]
+}

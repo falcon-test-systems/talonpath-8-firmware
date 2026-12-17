@@ -1,0 +1,20 @@
+[
+  {
+    "archive": "lufa-170418.zip",
+    "url": "https://github.com/abcminiuser/lufa/archive/refs/tags/LUFA-170418.zip",
+    "sha256": "44294343284717ca63f07e7788680410a994a3c7f8ce27a784783bbfee09430e",
+    "bytes": 6750628
+  },
+  {
+    "archive": "avr-gcc-7.3.0-atmel3.6.1-arduino7.tar.bz2",
+    "url": "https://downloads.arduino.cc/tools/avr-gcc-7.3.0-atmel3.6.1-arduino7-x86_64-pc-linux-gnu.tar.bz2",
+    "sha256": "bd8c37f6952a2130ac9ee32c53f6a660feb79bee8353c8e289eb60fdcefed91e",
+    "bytes": 37630618
+  },
+  {
+    "archive": "avr8-gnu-toolchain-4.0.0.52-linux.any.x86_64.tar.gz",
+    "url": "https://ww1.microchip.com/downloads/aemDocuments/documents/DEV/ProductDocuments/SoftwareTools/avr8-gnu-toolchain-4.0.0.52-linux.any.x86_64.tar.gz",
+    "sha256": "cc8682bb15f26428597499bf6e120832624a25b1062034a49fe0c77e4731cd33",
+    "bytes": 116667759
+  }
+]

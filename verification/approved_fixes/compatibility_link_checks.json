@@ -1,0 +1,18 @@
+{
+  "gcc15_1": {
+    "strict_flags_present": true,
+    "hid_parser_not_compiled": true,
+    "build_success": true,
+    "application_callbacks_strong": true,
+    "default_callbacks_weak": true,
+    "default_stubs_simple_return": true
+  },
+  "gcc7_3": {
+    "strict_flags_present": true,
+    "hid_parser_not_compiled": true,
+    "build_success": true,
+    "application_callbacks_strong": true,
+    "default_callbacks_weak": true,
+    "default_stubs_simple_return": true
+  }
+}

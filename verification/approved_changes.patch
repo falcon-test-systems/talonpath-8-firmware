@@ -1,0 +1,1295 @@
+--- a/.gitignore
++++ b/.gitignore
+@@ -0,0 +1,6 @@
++/build/
++/firmware/avr/build/
++/verification/approved_fixes/*_build/
++__pycache__/
++*.py[cod]
++.venv/
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -0,0 +1,25 @@
++# Engineering change record
++
++## 0.1.1-diag — 15 December 2026
++
++Implemented from the owner's latest review:
++
++- Correct AVR-GCC 15.1/LUFA compatibility while retaining strict warnings.
++- Use portable binutils size reporting.
++- Buffer fragmented host replies until a complete line or the original deadline.
++- Send identity and state automatically for each USB/DTR session, with LINK_READY last.
++- Allow idle COM closure without creating a fault; preserve real existing faults.
++- Keep active/pending disconnect inhibition and explicit recovery.
++- Send OPEN ALL before graceful close after a selection. Ensure a close attempt
++  even if the cleanup request is interrupted, and explicitly deassert DTR.
++- Document explicit 115200, 8-N-1, no-flow-control host settings.
++
++**Pending:** whether to remove the inherited mandatory five-second host timeout.
++This revision retains it, with the utility maintaining it during a requested
++hold. The decoder itself requires no keepalive. The recommended product policy
++is to remove that requirement; no such change has been made without approval.
++
++The release image was built with Microchip's Linux GCC 15.1.0 release. Seventeen
++portable-core behavior groups, their ASan/UBSan run, and sixteen host tests pass.
++USB enumeration, programming, physical relay operation, and the Windows build
++remain unverified on the actual equipment. No GitHub publication was performed.
+--- a/PROTOCOL.md
++++ b/PROTOCOL.md
+@@ -1,14 +1,15 @@
+ # TalonPath-8 diagnostic protocol 0.1
+ 
+-This contract describes the supplied **0.1.0-diag** source. It is an internal,
++This contract describes the supplied **0.1.1-diag** source. It is an internal,
+ single-board engineering interface, not the final saleable product protocol.
+ Hardware compatibility is REVA.4 only. The first image has no chain control.
+ 
+ ## Transport and framing
+ 
+-- Native USB CDC ACM; require DTR asserted. Baud settings are accepted as CDC
+-  metadata and do not determine USB data speed. Start with 115200, 8-N-1 in a
+-  terminal or the supplied Python client.
++- Native USB CDC ACM; require DTR asserted. Use 115200, 8 data bits, no parity,
++  1 stop bit, and no RTS/CTS, DSR/DTR or XON/XOFF flow control. DTR assertion is
++  separate from DSR/DTR flow control. Line-coding settings are accepted as CDC
++  metadata and do not determine USB transfer speed in this application.
+ - Open the port, assert DTR, and wait for `EVENT LINK_READY` before transmitting.
+   The adapter discards its currently received USB OUT bank on each new session;
+   that does not cancel requests still buffered by the host or in transit. The
+@@ -26,13 +27,26 @@
+   reply and a later completion reply; queries can be used while it is pending.
+   There are no request IDs in this diagnostic protocol.
+ 
++## Startup and session banner
++
++Once USB is configured and the host asserts DTR, each new session emits:
++
++1. `EVENT ID ...` with the same identity fields as `ID?`.
++2. `EVENT STATE ...` with the same state fields as `STATE?`.
++3. `EVENT LINK_READY` last, after the banner has been queued.
++
++The host reads through LINK_READY before sending commands. The banner repeats
++on reconnect and reports any existing fault. It does not depend on a command
++being sent. A board powered before the COM port is open waits for a host session;
++it cannot guarantee delivery of a message at the instant of physical power-up.
++
+ ## Commands
+ 
+ | Request | Response and effect |
+ |---|---|
+-| `ID?` | `OK ID MODEL=TalonPath-8 HW=REVA.4 FW=0.1.0-diag PROTO=0.1 INDEX=0 CHANNELS=8 CHAIN=UNSUPPORTED SERIAL=UNPROVISIONED RESET=xx`. `RESET` is the captured MCU reset-flags byte in hex. INDEX is the startup-sampled jumper index, not a serial number. |
++| `ID?` | `OK ID MODEL=TalonPath-8 HW=REVA.4 FW=0.1.1-diag PROTO=0.1 INDEX=0 CHANNELS=8 CHAIN=UNSUPPORTED SERIAL=UNPROVISIONED RESET=xx`. `RESET` is the captured MCU reset-flags byte in hex. INDEX is the startup-sampled jumper index, not a serial number. |
+ | `STATE?` | `OK STATE MODE=... CMD_CH=... PENDING=... CMD_INHIBIT=... FAULT=... LEASE_MS=... CONTACTS=UNVERIFIED`. This is software command state, never physical contact confirmation. |
+-| `SELECT n` | Decimal channel 1..8. Returns `OK ACCEPTED SELECT n`, then `OK COMPLETE SELECT n` after the provisional switching intervals. Leading zeroes are accepted; signs, suffixes and spaces are not. |
++| `SELECT n` | Decimal channel 1..8. A new selection returns `OK ACCEPTED SELECT n`, then `OK COMPLETE SELECT n` after the provisional intervals. Repeating the already selected channel completes immediately without cycling it. Leading zeroes are accepted; signs, suffixes and spaces are not. |
+ | `OPEN ALL` | Immediately commands PB0 high, cancels any pending make and ends the selection lease. Returns `OK COMPLETE OPEN ALL`. An existing fault remains latched. |
+ | `KEEPALIVE` | While a selection is active or pending, restarts its 5000 ms lease and returns `OK KEEPALIVE`. Otherwise returns `ERR IDLE`. |
+ | `CLEAR FAULT` | Commands inhibit, cancels pending work and returns to OFF; does not restore a selection. Returns `OK COMPLETE CLEAR FAULT`. An unstable/invalid sampled ID cannot be cleared without a valid new startup. |
+@@ -44,6 +58,11 @@
+ not prove electrical continuity or measurement settling.
+ 
+ ## Commanded states and timing
++
++**Pending policy decision:** this revision retains the inherited five-second
++host timeout. The CD74HC238 decoder does not need refresh commands. KEEPALIVE
++is a software policy for detecting a stalled host while USB remains connected;
++removing the mandatory timeout is proposed but has not yet been approved.
+ 
+ 1. Startup: PB0 high, OFF, no saved relay selection restored. Index 0 permits
+    standalone selection; indices 1..3 report `ERR CHAIN_UNSUPPORTED` on SELECT.
+@@ -83,7 +102,7 @@
+ | `ERR FRAME_LONG` / `ERR FRAME_CHAR` | Entire input frame rejected. Next frame starts after LF. |
+ | `ERR FRAME_TIMEOUT` | Partial frame expired; send LF to resynchronize before a new command. |
+ | `HOST_TIMEOUT` | Selection lease expired; inhibit commanded. An asynchronous `ERR HOST_TIMEOUT` is sent if connected. |
+-| `LINK_LOSS` | An established CDC session ended: DTR low, USB reset/disconnect/suspend. Inhibit commanded; reconnect does not clear the fault. |
++| `LINK_LOSS` | A CDC session ended while a channel was selected or transitioning: DTR low, USB reset/disconnect/suspend. Inhibit commanded; reconnect does not clear the fault. An already-off session closes normally; an existing fault is preserved. |
+ | `TRANSPORT` | Adapter overflow or endpoint/transport error. Inhibit commanded. Drain responses, inspect the error and explicitly recover. |
+ | `INVALID_ID` | ID sampling did not yield a stable supported index. Inhibit remains commanded; correct jumpers and reset. |
+ 
+@@ -91,6 +110,13 @@
+ request OPEN ALL when communication permits, and inspect the board. A missing
+ reply is not evidence that a relay is open. Firmware has no feedback for
+ JP1/JP2, coil supply, relay contacts or contact welding.
++
++For graceful shutdown after a selection, the supplied utility sends OPEN ALL,
++waits for its acknowledgment, then deasserts DTR and closes the port. The
++acknowledgment confirms commanded inhibit, not physical contact release. Even
++if that request times out or is interrupted, the utility attempts to lower DTR
++and close. A generic terminal's close operation does not itself send OPEN ALL;
++firmware inhibits when it observes DTR loss or another supported USB-loss event.
+ 
+ ## Minimal exercise
+ 
+--- a/README.md
++++ b/README.md
+@@ -1,23 +1,22 @@
+ # TalonPath-8 REVA.4 - initial firmware handoff
+ 
+-**Falcon Test Systems | 0.1.0-diag | 8 December 2026**
++**Falcon Test Systems | 0.1.1-diag | 15 December 2026**
+ 
+-This package contains the first-release firmware specification, a firmware
+-readiness checklist, initial single-board diagnostic firmware, and instructions
+-for EE/PCB to exercise it. Hardware bring-up and electrical acceptance remain
+-with EE/PCB.
++This package contains the revised single-board engineering firmware, command
++reference, build/programming handoff and recorded software checks. Hardware
++bring-up and electrical acceptance remain with EE/PCB.
+ 
+ The actual ATmega32U4 image has been compiled. The portable control logic and
+ host response handling have been tested with simulated interfaces. The image
+ has not yet been flashed to a prototype or verified against physical USB,
+-GPIO, relay contacts, or timing. It is ready for a controlled first bench
+-evaluation after the programming/reset configuration has been checked.
++GPIO, relay contacts, or timing. The five-second host timeout remains unchanged
++pending an owner decision; it is a software policy, not a decoder requirement.
+ 
+ ## Start here
+ 
+ | File | Purpose |
+ | --- | --- |
+-| `docs/TalonPath-8_REVA4_Firmware_Handoff_v0.1.pdf` | Seven-page specification, ownership, pin map, requirements, firmware checklist and software results |
++| `CHANGELOG.md` | Approved changes in this revision and the remaining timeout decision |
+ | `docs/SPECIFICATION.md` | Editable source of the specification/checklist |
+ | `firmware/avr/BUILD_AND_PROGRAM.md` | Exact target build, USB session behavior and programming handoff |
+ | `PROTOCOL.md` | Command grammar, exact response meanings, asynchronous completion and fault behavior |
+@@ -41,14 +40,16 @@
+   switch together; arbitrary multiple-relay masks are not supported by this
+   board's decoder topology.
+ - Uses provisional 50 ms release and 50 ms operate intervals and a finite
+-  5-second host lease. EE/PCB must measure actual contact timing.
++  5-second host lease, whose removal is proposed. EE/PCB must measure actual contact timing.
+ - Reports commanded state, not verified contact state. JP1/JP2 and coil power
+   cannot be read by the MCU.
+ - Starts with I2C disabled. Only index 0 may select; nonzero indices report
+   `CHAIN_UNSUPPORTED`. The 32-channel chain is specified but not implemented
+   in this initial diagnostic image.
++- Sends identity and state automatically on each host session, then LINK_READY.
+ - Inhibits on host-session loss and never automatically restores a selection.
+-  A recovered link can retain a fault until explicitly cleared.
++  Closing while already off creates no fault; losing an active selection still
++  latches LINK_LOSS. Existing faults survive reconnects.
+ 
+ ## First use with EE/PCB
+ 
+@@ -81,11 +82,13 @@
+ For host-side tests, run `make test` with a native C compiler and Python. To
+ rebuild the MCU image, use the instructions under `firmware/avr/` and the
+ appropriate AVR toolchain. No build target flashes hardware or writes fuses.
+-LUFA 170418 is vendored. pySerial 3.5 is the optional host dependency.
++LUFA 170418 is vendored with a documented local GCC compatibility patch.
++pySerial 3.5 is the optional host dependency. Current compiler checks ran on
++Linux; the Windows build/programming workflow still needs a check on the PC.
+ 
+-Recorded results: **14 core behavior groups passed**, those same groups
+-passed ASan/UBSan, and **7 Python client tests passed**. The AVR build uses
+-8,318 bytes of flash and 1,296 bytes of static SRAM. Stack use is additional
++Recorded results: **17 core behavior groups passed**, those same groups
++passed ASan/UBSan, and **16 Python client tests passed**. The Microchip AVR-GCC
++15.1.0 build uses 8,784 bytes of flash and 1,304 bytes of static SRAM. Stack use is additional
+ and remains unmeasured on hardware. See `VALIDATION.md` for scope and evidence.
+ 
+ ## Private-test identity and production scope
+--- a/THIRD_PARTY.md
++++ b/THIRD_PARTY.md
+@@ -4,20 +4,34 @@
+ 
+ Upstream: https://github.com/abcminiuser/lufa/tree/LUFA-170418
+ 
+-The unmodified LUFA library is retained under `third_party/lufa/LUFA` together
+-with `License.txt`. Its copyright, permission notice and warranty disclaimer
+-must remain with copies and supporting documentation, in accordance with
+-that license. The Falcon application uses BOARD_NONE and no LUFA board LED
+-driver. Exact downloaded archive hashes are in
+-`verification/dependency_download_manifest.json`.
++LUFA 170418 is retained under `third_party/lufa/LUFA` together with
++`License.txt`, with a small local compatibility patch for current AVR-GCC.
++The patch removes invalid `const` annotations on void event stubs and gives
++the CDC weak-alias targets matching parameter lists. The application Makefile
++also excludes the unused HID report parser from this CDC-only build.
++
++The exact three modified LUFA files and the rationale are documented in
++`docs/LUFA_COMPATIBILITY.md`; the recorded patch and compiler evidence are in
++`verification/approved_fixes/`. This is not an upstream LUFA version upgrade.
++Original downloaded archive hashes remain in
++`verification/dependency_download_manifest.json` and identify the upstream
++archive, not the subsequently patched source tree.
++
++LUFA's copyright, permission notice and warranty disclaimer remain intact
++and must remain with copies and supporting documentation in accordance with
++its license. The Falcon application uses BOARD_NONE and no LUFA board LED
++driver.
+ 
+ ## AVR toolchain
+ 
+-The recorded build uses AVR-GCC 7.3.0 from the official Arduino-hosted
+-AVR-GCC 7.3.0-atmel3.6.1-arduino7 distribution. The toolchain is not included
+-in this package. That distribution name does not mean the firmware uses
+-Arduino's core or bootloader. Compiler output/version evidence and the
+-original download URL/hash are included under `verification/`.
++The compatibility patch has been built with AVR-GCC 15.1.0 from Microchip's
++AVR 8-bit GNU Toolchain 4.0.0_52 and with the previously used AVR-GCC 7.3.0
++from the official Arduino-hosted AVR-GCC 7.3.0-atmel3.6.1-arduino7
++distribution. Toolchains are not included in this package. The latter
++distribution name does not mean the firmware uses Arduino's core or
++bootloader. Compiler output/version evidence is retained under
++`verification/approved_fixes/`; the original release evidence remains under
++`verification/`. See the current validation record for the final release build.
+ 
+ ## Optional host dependency
+ 
+--- a/VALIDATION.md
++++ b/VALIDATION.md
+@@ -1,8 +1,8 @@
+ # Firmware verification record
+ 
+ **Target:** TalonPath-8 REVA.4, ATmega32U4-AU, 16 MHz external crystal.
+-**Software:** 0.1.0-diag / diagnostic protocol 0.1.
+-**Record date:** 8 December 2026.
++**Software:** 0.1.1-diag / diagnostic protocol 0.1.
++**Record date:** 15 December 2026.
+ **Status:** Source reviewed, native behavior tests passed and actual AVR target
+ compiled. Physical programming, USB enumeration and relay operation remain
+ unverified. This is an internal engineering deliverable, not a product release.
+@@ -12,11 +12,11 @@
+ | Check | Result / scope |
+ |---|---|
+ | Native C compilation | Passed using `-std=c99 -O2 -Wall -Wextra -Werror -pedantic`. |
+-| Portable core behavior | 14 test groups passed with simulated GPIO and transport. |
++| Portable core behavior | 17 test groups passed with simulated GPIO and transport. |
+ | Address/undefined-behavior sanitizers | The same core tests passed with ASan and UBSan. Leak checking was disabled because the execution runtime uses tracing; the core has no dynamic allocation. |
+-| Python client response contract | 7 tests passed with a fake byte stream; no physical USB device involved. |
++| Python client response contract | 16 tests passed with fake byte streams and mocked shutdown; no physical USB device involved. |
+ | Python syntax and help | `py_compile` and CLI help completed successfully. |
+-| AVR target compilation/link | Passed with AVR-GCC 7.3.0, `-mmcu=atmega32u4`, `-Os`, `-Wall -Wextra -Werror`. |
++| AVR target compilation/link | Passed with Microchip AVR-GCC 15.1.0 on Linux, `-mmcu=atmega32u4`, `-Os`, `-Wall -Wextra -Werror`. Windows execution remains pending. |
+ | Target artifacts | Intel HEX, ELF and linker map produced; exact artifact hashes are in `verification/compiled_image_manifest.json`. |
+ | Early startup disassembly | PB0 PORT latch is set high before its DDR is enabled. MCUSR capture and inherited watchdog disable precede C data initialization. This begins only when this application's reset path runs. |
+ | Source review | One-of-eight mapping, PB0 polarity, preservation of other PORTB bits, disabled I2C/internal pull-ups, commanded-state reporting and USB interrupt/main-loop gate reviewed. Actual hardware behavior still requires measurement. |
+@@ -35,10 +35,18 @@
+ and malformed frames, incomplete-frame resynchronization, link-loss recovery,
+ nonzero/invalid IDs, unsigned uptime rollover and delayed scheduler passes.
+ 
++New core checks cover normal idle close/reopen, active/pending link loss,
++preservation of existing faults, and unsolicited identity/state/ready ordering.
++The startup burst observed in the tests is at most 254 bytes including CRLF;
++its bounded formatting limit is 404 bytes within the 512-byte transmit queue.
++
+ The client tests check that command acceptance is not treated as completion,
+ errors and incorrect channel replies cannot become success, incomplete replies
+ and missing completion fail, session changes abort an outstanding transaction,
+-and state payloads are accepted only under the expected response prefix.
++and state payloads are accepted only under the expected response prefix. They
++also check fragmented lines with empty reads, unchanged overall deadlines,
++line-length/non-ASCII rejection, startup-banner draining, graceful OPEN ALL
++before close, and closure even when cleanup is interrupted.
+ 
+ These tests run the actual portable control code with simulated hardware.
+ They do not simulate USB enumeration, AVR instruction execution, the analog
+@@ -46,13 +54,14 @@
+ 
+ ## Actual compiled image
+ 
+-- Compiler: `avr-gcc (GCC) 7.3.0` from
+-  `avr-gcc-7.3.0-atmel3.6.1-arduino7-x86_64-pc-linux-gnu`.
+-  The distribution name does not mean the firmware uses an Arduino core or
+-  bootloader; it uses avr-libc and LUFA.
+-- USB dependency: LUFA **170418**, vendored with its license in the package.
+-- Flash use: **8,318 bytes** (25.4% of 32,768 bytes).
+-- Static SRAM: **1,296 bytes** (50.6% of 2,560 bytes). Remaining SRAM is not a
++- Compiler: `avr-gcc (AVR_8_bit_GNU_Toolchain_4.0.0_52) 15.1.0`, official
++  Microchip Linux archive. It uses avr-libc and LUFA without an Arduino core
++  or bootloader. The archive SHA-256 is
++  `cc8682bb15f26428597499bf6e120832624a25b1062034a49fe0c77e4731cd33`.
++- USB dependency: LUFA **170418**, vendored with its license and a documented
++  local compatibility patch; see THIRD_PARTY.md.
++- Flash use: **8,784 bytes** (26.8% of 32,768 bytes).
++- Static SRAM: **1,304 bytes** (50.9% of 2,560 bytes). Remaining SRAM is not a
+   measured worst-case stack margin; stack high-water measurement is outstanding.
+ - Nominal Timer1 tick: 1 ms at 16 MHz; watchdog configured for nominal 250 ms.
+ - The supplied image uses **1209:0001 only under explicit private in-house
+--- a/docs/LUFA_COMPATIBILITY.md
++++ b/docs/LUFA_COMPATIBILITY.md
+@@ -0,0 +1,88 @@
++# LUFA 170418 compatibility with AVR-GCC 15.1
++
++## Scope
++
++This is a narrow compatibility patch to the vendored LUFA 170418 USB CDC
++dependency and the AVR Makefile. It retains `-Wall -Wextra -Werror`; no warning
++category is disabled. It does not change the command interface, selection
++lease policy, MCU pin map, application startup routine or USB event handlers.
++The patch does not claim to qualify every LUFA class, host mode or target
++architecture with current compilers.
++
++## Changes and reasons
++
++| File | Correction |
++|---|---|
++| `third_party/lufa/LUFA/Drivers/USB/Core/Events.h` | Remove `ATTR_CONST` from the void-returning, no-argument USB default event stub. The device-event weak aliases retain their original names and correct `void(void)` type. |
++| `third_party/lufa/LUFA/Drivers/USB/Class/Device/CDCClassDevice.h` | Remove `ATTR_CONST` and declare separate signature-matched default stubs: one accepts a CDC interface pointer; the other accepts that pointer and the break-duration byte. Match the existing non-null argument annotation. |
++| `third_party/lufa/LUFA/Drivers/USB/Class/Device/CDCClassDevice.c` | Define the two typed no-op stubs and explicitly mark their unused parameters. Application-supplied strong event callbacks continue to override the weak defaults. |
++| `firmware/avr/Makefile` | Filter `HIDParser.c` out of LUFA's generic device source list for this CDC-only image. Replace the older toolchain-specific `avr-size -C --mcu=...` display with standard `--format=berkeley`. |
++
++GCC requires a function alias to have the same type as its target. A function
++marked `const` cannot have observable side effects, so a void-returning
++function with that attribute is invalid. The original CDC weak defaults
++violated both requirements. The local patch corrects their declarations
++instead of suppressing `attributes`, `missing-attributes` or `attribute-alias`
++diagnostics. The active stubs did not have a `naked` attribute; the application's
++separate `.init3` startup routine is outside this patch. See the official
++[GCC 15.1 function attribute reference](https://gcc.gnu.org/onlinedocs/gcc-15.1.0/gcc/Common-Function-Attributes.html).
++
++The inherited generic LUFA source list also included an unused HID parser
++whose copy operation triggers GCC 15.1's overlap diagnostic. The TalonPath
++image exposes CDC and does not call this parser, so it is excluded from this
++application's compilation. Its upstream source remains unchanged. A future
++HID feature must review that implementation; this patch does not claim that
++the HID warning has been repaired.
++
++The modern Microchip toolchain's GNU `avr-size` does not implement the older
++`-C` AVR summary extension. Berkeley format works in both tested toolchains.
++For this application's linker layout, flash use is `text + data`, and static
++SRAM is `data + bss` (including `.noinit` in the displayed bss total). The `dec`
++column is their generic section total, not the flash-use figure. Section-level
++`avr-size -A` output is retained to verify those totals explicitly.
++
++## Verification
++
++The patched working copy compiled and linked successfully with both:
++
++- AVR-GCC **15.1.0**, Microchip AVR 8-bit GNU Toolchain **4.0.0_52**.
++- AVR-GCC **7.3.0**, the original Atmel 3.6.1 / Arduino7 distribution.
++
++Both used the same strict flags and explicit private bench USB identity.
++Symbol inspection confirms that the application's USB and CDC callbacks
++remain strong symbols and the unimplemented events remain weak defaults.
++Disassembly confirms each retained default stub is a no-op return.
++
++Compiler logs, section sizes, symbol tables, disassemblies and image hashes
++are under `verification/approved_fixes/`. The compatibility result is a source
++and build check; it does not constitute USB enumeration or hardware testing.
++The parent release's final integrated build and version record take precedence
++over the intermediate compatibility images in that evidence directory.
++
++## Windows build recommendation
++
++Use the Windows AVR toolchain already installed, together with GNU Make in a
++POSIX-capable shell that provides `/bin/sh`, `mkdir` and `rm`. An MSYS2 shell
++is a practical choice; see [MSYS2 documentation](https://www.msys2.org/docs/what-is-msys2/).
++No IDE or new build system is required. The following is a proposed Windows
++invocation; the recorded compiler checks above ran on Linux, not Windows.
++
++From the extracted package root in that shell, put the actual Windows
++toolchain's `bin` directory on the current session's PATH, for example:
++
++```sh
++export PATH="/c/Falcon/Tools/AVR-GCC-4.0.0/bin:$PATH"
++avr-gcc --version
++make -C firmware/avr BENCH_PRIVATE_TEST=1
++```
++
++Replace the example directory with the installed toolchain's path. Adding its
++directory to PATH also avoids an unquoted compiler-prefix path containing
++spaces in a make recipe. Use the AVR subdirectory target directly for firmware;
++the package-root default target runs desktop software tests and requires their
++separate host tools.
++
++These commands build the private engineering image only. The explicit private
++test flag remains unsuitable for a sold or distributed device. Programming,
++fuse changes and installation are separate actions and are not performed by
++the Makefile.
+--- a/docs/SPECIFICATION.md
++++ b/docs/SPECIFICATION.md
+@@ -1,10 +1,10 @@
+ # TalonPath-8 firmware specification and readiness checklist
+ 
+-Falcon Test Systems | Hardware REVA.4 | Diagnostic firmware 0.1.0 | 8 December 2026
++Falcon Test Systems | Hardware REVA.4 | Diagnostic firmware 0.1.1 | 15 December 2026
+ 
+ ## 1. Purpose and ownership
+ 
+-This first deliverable supplies initial single-board diagnostic firmware and the information EE/PCB needs to exercise it. It also defines the requirements for the first sellable firmware release. Those are distinct milestones: diagnostic software is not a qualified product release.
++This first deliverable supplies initial single-board diagnostic firmware and the information EE/PCB needs to exercise it. It also retains early proposals for a future sellable firmware release, subject to review. Those are distinct milestones: diagnostic software is not a qualified product release.
+ 
+ The source basis is the saved REVA.4 review package, version 5, including its native KiCad schematic, current netlist, design notes, and inherited powered-chain firmware proposal. The hardware files are inputs to this work. No hardware design change is included. [S1]
+ 
+@@ -13,7 +13,7 @@
+ | MCU configuration, relay-control code, USB protocol, host utilities, software tests, builds and firmware instructions | Software/firmware |
+ | Initial power-up, electrical checks, programmer connection, measurements, actual relay/contact verification and hardware acceptance | EE/PCB |
+ | Timing qualification and fault experiments | EE/PCB measures; software/firmware supplies commands and implements the agreed behavior |
+-| Product scope, commercial commitments and consequential design changes | Founder, informed by engineering recommendations |
++| Product scope, commercial commitments and consequential design changes | Owner/engineer, informed by engineering recommendations |
+ 
+ ### Initial diagnostic scope
+ 
+@@ -22,7 +22,7 @@
+ - Sample the two ID jumpers at startup. The diagnostic image permits selection only at index 0 and reports other indices without enabling chain operation.
+ - Keep I2C disabled and its internal pull-ups off. The first-build R29/R30 population is DNP.
+ 
+-Product-release work remains: implemented and verified four-board chain operation, production identity, qualified timings, field-update policy, and completed hardware acceptance. These are requirements below, not claims about diagnostic 0.1.0.
++Product-release work remains: implemented and verified four-board chain operation, production identity, qualified timings, field-update policy, and completed hardware acceptance. These are requirements below, not claims about diagnostic 0.1.1.
+ 
+ ## 2. Hardware-to-firmware contract
+ 
+@@ -37,7 +37,7 @@
+ | Status LED | PE6, U2 pin 1 | HIGH drives the blue LED |
+ | ID bit 0 | PF0, U2 pin 41, JP4 | Fitted shunt reads low and decodes as bit 1 |
+ | ID bit 1 | PF1, U2 pin 40, JP5 | Fitted shunt reads low and decodes as bit 1 |
+-| Future I2C | PD0/SCL, PD1/SDA | Disabled in diagnostic 0.1.0; no internal pull-ups |
++| Future I2C | PD0/SCL, PD1/SDA | Disabled in diagnostic 0.1.1; no internal pull-ups |
+ | Programming | J3 JTAG / J4 ISP | Externally powered target; exact programmer and fuse profile must be recorded by the bench team |
+ | Independent hardware gates | JP1 coil supply; JP2 RUN; RESET_N to U5 E3 | Firmware cannot sense JP1, JP2, coil power, or contact position |
+ 
+@@ -48,6 +48,8 @@
+ There is no contact feedback. A state response describes the command applied to the decoder. It cannot certify closed/open contacts, jumper presence, or coil energization. A relay LED is also not contact feedback.
+ 
+ ## 3. Diagnostic behavior and host interface
++
++Revision 0.1.1 sends EVENT ID, EVENT STATE, then EVENT LINK_READY on each new USB/DTR session. An idle close creates no fault; active/pending loss still inhibits and latches LINK_LOSS, and existing faults remain. The five-second host timeout is retained pending an owner decision on its proposed removal. It is not required by the decoder hardware.
+ 
+ Use a newline-delimited ASCII command interface on the board's USB COM port. Commands are case-sensitive. The implementation accepts CRLF terminal endings. The host asserts DTR and waits for EVENT LINK_READY before its first command. Complete command framing, exact replies, line-length handling, and CLI usage are documented in the package README and protocol source. Replies and asynchronous completion/fault events share the stream; clients must distinguish them.
+ 
+@@ -111,9 +113,9 @@
+ 
+ Record board identifier, REVA.4 marking, image filename and SHA-256, firmware version, programmer/tool version, fuse readback, supply/setup reference, operator/date, command transcript, and EE/PCB observations. An unperformed check remains pending. A command acknowledgment is not a physical pass.
+ 
+-## 5. Requirements for the first sellable release
++## 5. Future product proposals for later review
+ 
+-The following carries forward the existing chain proposal, with limitations made explicit. It does not claim these functions exist in diagnostic 0.1.0. [S1]
++The following carries forward the existing chain proposal as planning material, with limitations made explicit. Cross-board coordination and follower timeout policy require separate agreement, including coordinated Kelvin operation. It does not claim these functions exist in diagnostic 0.1.1. [S1]
+ 
+ | ID | Product-release requirement |
+ | --- | --- |
+@@ -122,9 +124,9 @@
+ | V1-03 | Sample/debounce JP4/JP5 while inhibited and freeze the index until reset. Proposed follower addresses remain 0x31, 0x32 and 0x33. |
+ | V1-04 | Validate the expected inventory, protocol, provisioned serial, revision and reported channel count. Do not silently remove a missing board or renumber channels during an active session. |
+ | V1-05 | Map channels by cumulative reported counts in index order. Future 16/32-channel capability is architectural allowance, not present hardware support. |
+-| V1-06 | Serialize switching globally: obtain matching application-level OFF completion from every expected board, wait the qualified release guard, then enable exactly one target. A byte ACK is insufficient. |
++| V1-06 | Define coordinated switching for each wiring mode: a shared-common mux may require global exclusivity, while Kelvin banks can require multiple boards selected together. Preserve one selected local channel per board. Detailed group timing and acknowledgments remain to be agreed. |
+ | V1-07 | Bound every bus operation. Use defined frame lengths, byte order, corruption detection, session/transaction matching and idempotent retry behavior. |
+-| V1-08 | Followers enforce expiring selection leases locally. On faults, inhibit locally, request OFF from reachable followers, stop lease renewal, and prohibit a replacement selection. Never assume an unreachable follower is open. |
++| V1-08 | Agree follower timeout and fault behavior for the intended use. A follower lease is one proposed option, not an approved universal requirement. Never assume an unreachable follower is open. |
+ | V1-09 | Recovery establishes a fresh valid session and all-off synchronization; it never automatically restores a prior selection. |
+ | V1-10 | Provision a unique Falcon unit identity and an authorized production USB VID/PID. Jumper index and MCU device type are not unit serial numbers. |
+ | V1-11 | Publish tested timing, software compatibility, update/recovery instructions, production acceptance steps and known limits. |
+@@ -140,7 +142,7 @@
+ - Direct AVR application with LUFA native USB; no Arduino core or bootloader.
+ - One board, index 0, channels 1-8; chain disabled.
+ - Inhibit on reset or host loss; no automatic selection restoration.
+-- Provisional 50 ms release and operate guards and a finite 5-second lease.
++- Provisional 50 ms release and operate guards. The inherited five-second lease remains pending a decision on its proposed removal.
+ - No persistent settings or claimed unit-unique serial in this diagnostic release.
+ 
+ ### Items to close before using or shipping later releases
+@@ -159,11 +161,11 @@
+ | Check | Recorded result |
+ | --- | --- |
+ | Native schematic cross-check | Fresh KiCad netlist agrees with saved net assignments; no differences |
+-| Portable core behavior | 14 test groups passed using simulated GPIO and transport |
+-| Memory/undefined-behavior checks | The same 14 groups passed AddressSanitizer and UndefinedBehaviorSanitizer on the host |
+-| Python client response handling | 7 tests passed using a simulated serial interface |
+-| Actual AVR target build | AVR-GCC 7.3.0; -Wall -Wextra -Werror; compiled successfully |
+-| Image size | 8,318 bytes program storage; 1,296 bytes static SRAM. Stack is additional and has not been measured on hardware. |
++| Portable core behavior | 17 test groups passed using simulated GPIO and transport |
++| Memory/undefined-behavior checks | The same 17 groups passed AddressSanitizer and UndefinedBehaviorSanitizer on the host |
++| Python client response handling | 16 tests passed using simulated serial interfaces and shutdown mocks |
++| Actual AVR target build | Microchip AVR-GCC 15.1.0 on Linux; -Wall -Wextra -Werror; compiled successfully |
++| Image size | 8,784 bytes program storage; 1,304 bytes static SRAM. Stack is additional and has not been measured on hardware. |
+ | Compiled startup review | PB0 latch HIGH before output direction enabled; address writes preserve unrelated PORTB bits |
+ 
+ The built HEX SHA-256 is recorded in verification/compiled_image_manifest.json and the package checksum list. These results establish software/build readiness for EE/PCB's first bench evaluation, not product qualification.
+--- a/firmware/avr/BUILD_AND_PROGRAM.md
++++ b/firmware/avr/BUILD_AND_PROGRAM.md
+@@ -8,7 +8,8 @@
+ ## Build
+ 
+ The package vendors LUFA 170418 under `third_party/lufa/LUFA`; its license is
+-retained. Install an AVR-GCC/avr-libc/binutils toolchain and GNU Make. The
++retained, with a small local compatibility patch described in
++`docs/LUFA_COMPATIBILITY.md`. Install an AVR-GCC/avr-libc/binutils toolchain and GNU Make. The
+ verified toolchain version and build evidence are recorded by the package
+ release notes. An AVR-GCC compiler is required; a desktop GCC does not produce
+ ATmega32U4 firmware.
+@@ -25,6 +26,23 @@
+ `build/talonpath8-diag.elf`, `.hex`, and `.map`. The Makefile builds but does not
+ flash, alter fuses, or connect to a programmer.
+ 
++The current image builds with Microchip AVR 8-bit GNU Toolchain 4.0.0_52,
++GCC 15.1.0. Recorded builds ran on Linux. On Windows, the existing Makefile
++requires GNU Make and a POSIX-capable shell supplying `mkdir` and `rm`; the
++compiler ZIP and MPLAB registration alone do not establish that environment.
++An MSYS2 shell is a documented option. From the package root in that shell:
++
++```sh
++export PATH="/c/Falcon/Tools/AVR-GCC-4.0.0/bin:$PATH"
++avr-gcc --version
++make -C firmware/avr BENCH_PRIVATE_TEST=1
++```
++
++This uses the installed Windows AVR compiler. Check the shell/Make prerequisite
++and verify the build locally before treating the Windows setup as complete.
++The standard size output reports `text`, `data`, and `bss`: flash is text+data,
++and static SRAM is data+bss for this application. Stack remains additional.
++
+ `BENCH_PRIVATE_TEST=1` explicitly uses pid.codes test VID:PID `1209:0001`, a
+ private testing identity, and labels the USB product PRIVATE DIAG. It is not a
+ Falcon production allocation. Do not distribute, sell, or ship devices using
+@@ -37,15 +55,18 @@
+ 
+ ## Programmer handoff
+ 
+-Use the AVR-compatible programmer selected for the prototype order. Its exact
+-model, adapter, and software version must be recorded by EE/PCB before first
+-connection. A PICkit 3 is not an interchangeable AVR ISP/JTAG programmer.
++Use the purchased PG164110 MPLAB PICkit Basic and AC31S18A AVR Programming
++Adapter. Connect the adapter's J3 SPI header to the board's J4 ISP header using
++the six-pin ribbon cable, matching the actual pin-1 markings. Pins 1 through 6
++are MISO, target voltage, SCK, MOSI, RESET and GND. Record the installed tool
++software version. Microchip lists ATmega32U4 support; exact installed-extension
++SPI settings and target readback remain to be verified.
+ 
+ EE/PCB should first establish its permitted target-power and programming setup.
+ The design provides J3 JTAG and J4 ISP. The board's normal target power is
+ external 7-30V at J1; USB does not power its 5V rail. The programmer target
+-voltage connection is a reference to that rail, not authorization to parallel
+-another supply. Keep JP1 COIL and JP2 RUN open during initial programming and
++voltage connection references that rail; PICkit Basic cannot supply target power.
++Keep JP1 COIL and JP2 RUN open during initial programming and
+ software checks. Fitting operating jumpers and energizing the board are
+ EE/PCB-controlled steps.
+ 
+@@ -70,8 +91,9 @@
+ 
+ Use a CDC serial terminal with DTR asserted; a nominal 115200 8N1 setting is
+ convenient, although the link is native USB and has no UART baud timing.
+-Opening the port emits `EVENT LINK_READY`. Wait for that line before sending
+-the first complete command. The adapter discards the bytes currently banked
++Use no hardware or software flow control; explicitly assert DTR. Opening the
++port emits `EVENT ID ...`, `EVENT STATE ...`, then `EVENT LINK_READY`. Wait for
++that final line before sending commands. The adapter discards the bytes currently banked
+ in its receive endpoint at the DTR session boundary. That does not flush
+ host-side or in-flight USB requests. The host must cancel pending commands,
+ discard stale responses, and wait for LINK_READY before starting fresh
+@@ -87,8 +109,9 @@
+ The host should process one request at a time and continue reading responses.
+ 
+ USB reset, disconnect, suspend, or DTR falling immediately asserts PB0 in the
+-event path. The core then cancels pending switching and latches LINK_LOSS if a
+-session had been active. Reopening the port does not clear that fault or
++event path. The core cancels pending switching and latches LINK_LOSS if a
++channel was selected or transitioning. Closing while already off creates no
++new fault; an existing fault is preserved. Reopening the port does not clear that fault or
+ restore a channel. After USB suspend, close and reopen the port to assert DTR
+ again. `CLEAR FAULT` leaves the decoder inhibited; selection is a separate
+ command. The HAL rechecks live link state atomically before driving PB0 low.
+--- a/firmware/avr/Makefile
++++ b/firmware/avr/Makefile
+@@ -24,7 +24,11 @@
+ 
+ include $(LUFA_PATH)/Build/LUFA/lufa-sources.mk
+ 
+-SOURCES := main.c Descriptors.c ../core/talon.c $(LUFA_SRC_USB_DEVICE) $(LUFA_PATH)/Drivers/USB/Class/Device/CDCClassDevice.c
++# LUFA's generic device list includes the host-side HID report parser. This
++# image implements CDC only and does not use that parser. Keep unrelated HID
++# code out of the build instead of suppressing its compiler diagnostics.
++LUFA_CDC_DEVICE_SOURCES := $(filter-out %/Drivers/USB/Class/Common/HIDParser.c,$(LUFA_SRC_USB_DEVICE))
++SOURCES := main.c Descriptors.c ../core/talon.c $(LUFA_CDC_DEVICE_SOURCES) $(LUFA_PATH)/Drivers/USB/Class/Device/CDCClassDevice.c
+ HEADERS := Descriptors.h Config/LUFAConfig.h ../core/talon.h
+ CC := $(AVR_PREFIX)gcc
+ OBJCOPY := $(AVR_PREFIX)objcopy
+@@ -53,7 +57,8 @@
+ 	$(OBJCOPY) -O ihex -R .eeprom $< $@
+ 
+ size: $(TARGET).elf
+-	$(SIZE) -C --mcu=$(MCU) $<
++	# Standard binutils format works with both old and current AVR toolchains.
++	$(SIZE) --format=berkeley $<
+ 
+ clean:
+ 	rm -rf $(BUILD_DIR)
+--- a/firmware/avr/main.c
++++ b/firmware/avr/main.c
+@@ -1,4 +1,4 @@
+-/* TalonPath-8 REVA.4 engineering diagnostic adapter, 0.1.0.
++/* TalonPath-8 REVA.4 engineering diagnostic adapter, 0.1.1.
+  * No Arduino core, bootloader, follower firmware, or contact feedback.
+  */
+ #include <avr/io.h>
+@@ -172,12 +172,14 @@
+     if (!session_active) {
+         discard_rx_bank();
+         session_active = true;
+-        tp_set_link(&core, true, now);
+         ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
+             output_gate = usb_online && !loss_pending && endpoints_ready &&
+                           USB_DeviceState == DEVICE_STATE_Configured;
+         }
+-        write_line("EVENT LINK_READY", NULL);
++        /* The core queues identity/state and LINK_READY last. It can only
++         * announce startup once a configured, DTR-asserted host is present;
++         * nothing is sent at power-up before the host can receive it. */
++        tp_set_link(&core, true, now);
+     }
+ }
+ 
+--- a/firmware/core/talon.c
++++ b/firmware/core/talon.c
+@@ -4,6 +4,9 @@
+ #include <string.h>
+ 
+ enum { RX_OK = 0, RX_TOO_LONG, RX_INVALID, RX_TIMED_OUT };
++
++static void identify(tp_context *ctx, const char *prefix);
++static void report_state(tp_context *ctx, const char *prefix, uint32_t now_ms);
+ 
+ static void reply(tp_context *ctx, const char *text)
+ {
+@@ -80,8 +83,22 @@
+     if (ctx->link_connected == connected) return;
+     ctx->link_connected = connected;
+     reset_rx(ctx);
+-    if (!connected) tp_report_fault(ctx, TP_FAULT_LINK_LOSS, now_ms);
+-    /* A new link does not clear a fault or restore a selection. */
++    if (!connected) {
++        /* Closing an idle session is ordinary operation. Preserve the first
++         * already-latched fault rather than masking it with LINK_LOSS. */
++        if (ctx->fault == TP_FAULT_NONE && ctx->state != TP_STATE_OFF)
++            ctx->fault = TP_FAULT_LINK_LOSS;
++        inhibit_and_cancel(ctx);
++        ctx->state = ctx->fault == TP_FAULT_NONE ? TP_STATE_OFF : TP_STATE_FAULT;
++    } else {
++        /* A new link never clears a fault or restores a selection. Distinct
++         * EVENT prefixes cannot be mistaken for solicited OK responses.
++         * LINK_READY is last so a host can drain the complete startup banner
++         * before sending its first command. */
++        identify(ctx, "EVENT");
++        report_state(ctx, "EVENT", now_ms);
++        reply(ctx, "EVENT LINK_READY");
++    }
+ }
+ 
+ void tp_tick(tp_context *ctx, uint32_t now_ms)
+@@ -115,18 +132,18 @@
+     }
+ }
+ 
+-static void identify(tp_context *ctx)
++static void identify(tp_context *ctx, const char *prefix)
+ {
+     char text[TP_REPLY_CAPACITY];
+     (void)snprintf(text, sizeof(text),
+-        "OK ID MODEL=TalonPath-8 HW=REVA.4 FW=" TP_FW_VERSION
++        "%s ID MODEL=TalonPath-8 HW=REVA.4 FW=" TP_FW_VERSION
+         " PROTO=" TP_PROTOCOL_VERSION
+         " INDEX=%u CHANNELS=8 CHAIN=UNSUPPORTED SERIAL=UNPROVISIONED RESET=%02X",
+-        (unsigned)ctx->board_index, (unsigned)ctx->reset_flags);
++        prefix, (unsigned)ctx->board_index, (unsigned)ctx->reset_flags);
+     reply(ctx, text);
+ }
+ 
+-static void report_state(tp_context *ctx, uint32_t now_ms)
++static void report_state(tp_context *ctx, const char *prefix, uint32_t now_ms)
+ {
+     char text[TP_REPLY_CAPACITY];
+     uint32_t lease_ms = 0;
+@@ -135,9 +152,9 @@
+         if (elapsed < TP_LEASE_MS) lease_ms = TP_LEASE_MS - elapsed;
+     }
+     (void)snprintf(text, sizeof(text),
+-        "OK STATE MODE=%s CMD_CH=%u PENDING=%u CMD_INHIBIT=%u FAULT=%s "
++        "%s STATE MODE=%s CMD_CH=%u PENDING=%u CMD_INHIBIT=%u FAULT=%s "
+         "LEASE_MS=%lu CONTACTS=UNVERIFIED",
+-        tp_state_name(ctx->state), (unsigned)ctx->drive_channel,
++        prefix, tp_state_name(ctx->state), (unsigned)ctx->drive_channel,
+         (unsigned)ctx->pending_channel, ctx->drive_channel == 0u ? 1u : 0u,
+         tp_fault_name(ctx->fault), (unsigned long)lease_ms);
+     reply(ctx, text);
+@@ -204,8 +221,8 @@
+ {
+     uint8_t channel;
+     const char *cmd = ctx->rx;
+-    if (strcmp(cmd, "ID?") == 0) identify(ctx);
+-    else if (strcmp(cmd, "STATE?") == 0) report_state(ctx, now_ms);
++    if (strcmp(cmd, "ID?") == 0) identify(ctx, "OK");
++    else if (strcmp(cmd, "STATE?") == 0) report_state(ctx, "OK", now_ms);
+     else if (strcmp(cmd, "PING") == 0) reply(ctx, "OK PONG");
+     else if (strcmp(cmd, "OPEN ALL") == 0) {
+         inhibit_and_cancel(ctx);
+--- a/firmware/core/talon.h
++++ b/firmware/core/talon.h
+@@ -6,7 +6,7 @@
+ #include <stdint.h>
+ 
+ /* Engineering diagnostic values, not qualified switching specifications. */
+-#define TP_FW_VERSION "0.1.0-diag"
++#define TP_FW_VERSION "0.1.1-diag"
+ #define TP_PROTOCOL_VERSION "0.1"
+ #define TP_RELEASE_MS UINT32_C(50)
+ #define TP_OPERATE_MS UINT32_C(50)
+@@ -67,6 +67,10 @@
+              uint8_t reset_flags, uint32_t now_ms);
+ void tp_tick(tp_context *ctx, uint32_t now_ms);
+ void tp_receive(tp_context *ctx, uint8_t byte, uint32_t now_ms);
++/* Call connected=true only when the host session can receive output. A new
++ * session emits EVENT ID, EVENT STATE, then EVENT LINK_READY. A disconnect
++ * inhibits outputs; an already-OFF core stays fault-free, and any existing
++ * fault is preserved. Losing an active/pending selection latches LINK_LOSS. */
+ void tp_set_link(tp_context *ctx, bool connected, uint32_t now_ms);
+ void tp_report_fault(tp_context *ctx, tp_fault fault, uint32_t now_ms);
+ const char *tp_state_name(tp_state state);
+--- a/tests/test_cli.py
++++ b/tests/test_cli.py
+@@ -3,7 +3,9 @@
+ import importlib.util
+ import io
+ from pathlib import Path
++import types
+ import unittest
++from unittest import mock
+ 
+ module_path = Path(__file__).parents[1] / "tools" / "talon_cli.py"
+ spec = importlib.util.spec_from_file_location("talon_cli", module_path)
+@@ -12,15 +14,24 @@
+ 
+ 
+ class Port:
+-    def __init__(self, responses):
++    def __init__(self, responses, on_read=None):
+         self.responses = list(responses)
+         self.writes = []
++        self.timeout = 0.2
++        self.on_read = on_read
+ 
+     def write(self, data):
+         self.writes.append(data)
+ 
+-    def readline(self, limit):
+-        return self.responses.pop(0) if self.responses else b""
++    def read(self, limit):
++        if self.on_read is not None:
++            self.on_read()
++        if not self.responses:
++            return b""
++        data = self.responses.pop(0)
++        if len(data) > limit:
++            self.responses.insert(0, data[limit:])
++        return data[:limit]
+ 
+ 
+ class ClientTests(unittest.TestCase):
+@@ -47,9 +58,92 @@
+         with self.assertRaises(cli.ProtocolError):
+             self.call([b"OK ACCEPTED SELECT 1\r\n"])
+ 
+-    def test_fragmented_response_is_not_success(self):
++    def test_incomplete_response_times_out(self):
+         with self.assertRaises(cli.ProtocolError):
+             self.call([b"OK COMPLETE SELECT 1"])
++
++    def test_fragmented_response_survives_empty_reads(self):
++        result, port = self.call([b"OK COM", b"", b"PLETE SEL", b"", b"ECT 1\r", b"\n"])
++        self.assertEqual(result, "OK COMPLETE SELECT 1")
++        self.assertEqual(port.timeout, 0.2)
++
++    def test_fragmented_acceptance_then_completion(self):
++        result, _ = self.call([b"OK ACC", b"EPTED SELECT 1\r", b"", b"\n",
++                               b"OK COMPLETE ", b"", b"SELECT 1\r\n"])
++        self.assertEqual(result, "OK COMPLETE SELECT 1")
++
++    def test_partial_progress_does_not_extend_deadline(self):
++        now = [0.0]
++
++        def advance():
++            now[0] += 0.003
++
++        port = Port([b"OK COMPLETE SELECT 1\r\n"], on_read=advance)
++        with contextlib.redirect_stdout(io.StringIO()), \
++                mock.patch.object(cli.time, "monotonic", side_effect=lambda: now[0]):
++            with self.assertRaisesRegex(cli.ProtocolError, "Timed out"):
++                cli.TalonClient(port).request("SELECT 1", "OK COMPLETE SELECT 1", timeout=0.01)
++        self.assertEqual(port.timeout, 0.2)
++
++    def test_fragmented_overlong_response_rejected(self):
++        with self.assertRaisesRegex(cli.ProtocolError, "Overlong"):
++            self.call([b"OK STATE " + b"X" * 240, b"Y" * 7, b"\n"], "STATE?", "OK STATE ")
++
++    def test_maximum_length_response_accepted(self):
++        data = b"OK STATE " + b"X" * (255 - len(b"OK STATE ")) + b"\n"
++        result, _ = self.call([data], "STATE?", "OK STATE ")
++        self.assertEqual(len(result), 255)
++
++    def test_non_ascii_fragment_rejected(self):
++        with self.assertRaisesRegex(cli.ProtocolError, "Non-ASCII"):
++            self.call([b"OK COMPLETE ", b"\xff", b"SELECT 1\n"])
++
++    def test_fragmented_startup_banner_drained_before_commands(self):
++        port = Port([b"EVENT ID MODEL=Talon", b"Path-8\r\n",
++                     b"EVENT STATE MODE=OFF\r", b"", b"\nEVENT LINK_", b"READY\r\n",
++                     b"OK PONG\r\n"])
++        with contextlib.redirect_stdout(io.StringIO()):
++            client = cli.TalonClient(port)
++            client.wait_ready()
++            result = client.request("PING", "OK PONG", timeout=0.01)
++        self.assertEqual(result, "OK PONG")
++        self.assertEqual(port.writes, [b"PING\n"])
++
++    def run_shutdown(self, interrupt_open=False):
++        actions = []
++        port = mock.Mock(is_open=True)
++        port.close.side_effect = lambda: actions.append("CLOSE")
++        client = mock.Mock()
++
++        def request(command, expected):
++            actions.append(command)
++            if command == "ID?":
++                return "OK ID HW=REVA.4 FW=0.1.1-diag PROTO=0.1"
++            if command == "OPEN ALL" and interrupt_open:
++                raise KeyboardInterrupt()
++            return expected
++
++        client.request.side_effect = request
++        fake_serial = types.SimpleNamespace(Serial=mock.Mock(return_value=port),
++                                            SerialException=OSError, EIGHTBITS=8,
++                                            PARITY_NONE="N", STOPBITS_ONE=1)
++        with mock.patch.dict(cli.sys.modules, {"serial": fake_serial}), \
++                mock.patch.object(cli, "TalonClient", return_value=client), \
++                contextlib.redirect_stderr(io.StringIO()):
++            result = cli.main(["--port", "COM5", "--select", "1", "--hold", "0"])
++        return result, actions, port
++
++    def test_graceful_shutdown_opens_outputs_before_close(self):
++        result, actions, port = self.run_shutdown()
++        self.assertEqual(result, 0)
++        self.assertEqual(actions[-2:], ["OPEN ALL", "CLOSE"])
++        self.assertFalse(port.dtr)
++
++    def test_interrupt_during_open_all_still_closes_port(self):
++        result, actions, port = self.run_shutdown(interrupt_open=True)
++        self.assertEqual(result, 1)
++        self.assertEqual(actions[-2:], ["OPEN ALL", "CLOSE"])
++        self.assertFalse(port.dtr)
+ 
+     def test_session_change_aborts_transaction(self):
+         with self.assertRaises(cli.ProtocolError):
+--- a/tests/test_core.c
++++ b/tests/test_core.c
+@@ -18,6 +18,8 @@
+     char reply[64][TP_REPLY_CAPACITY];
+ } fake_hw;
+ 
++static size_t max_startup_bytes;
++
+ static void fake_inhibit(bool asserted, void *user)
+ {
+     fake_hw *hw = user;
+@@ -43,12 +45,30 @@
+     strcpy(hw->reply[hw->reply_count++], text);
+ }
+ 
++static void check_session_banner(const fake_hw *hw, unsigned first)
++{
++    size_t bytes = 0;
++    unsigned i;
++    CHECK(hw->reply_count == first + 3u);
++    CHECK(strncmp(hw->reply[first], "EVENT ID ", 9u) == 0);
++    CHECK(strncmp(hw->reply[first + 1u], "EVENT STATE ", 12u) == 0);
++    CHECK(strcmp(hw->reply[first + 2u], "EVENT LINK_READY") == 0);
++    for (i = first; i < first + 3u; ++i)
++        bytes += strlen(hw->reply[i]) + 2u; /* adapter appends CRLF */
++    CHECK(bytes <= 512u);
++    /* Even two maximum-length formatted lines plus LINK_READY and all CRLFs
++     * fit the adapter's empty 512-byte queue at a new session boundary. */
++    CHECK(2u * (TP_REPLY_CAPACITY + 1u) + sizeof("EVENT LINK_READY") + 1u <= 512u);
++    if (bytes > max_startup_bytes) max_startup_bytes = bytes;
++}
++
+ static void setup(tp_context *ctx, fake_hw *hw, uint8_t index, uint32_t now)
+ {
+     const tp_io io = {fake_inhibit, fake_address, fake_reply, hw};
+     memset(hw, 0, sizeof(*hw));
+     tp_init(ctx, &io, index, 0x05u, now);
+     tp_set_link(ctx, true, now);
++    check_session_banner(hw, 0);
+ }
+ 
+ static void send(tp_context *ctx, const char *s, uint32_t now)
+@@ -76,6 +96,43 @@
+     send(&ctx, "STATE?\n", 2);
+     CHECK(strstr(last(&hw), "CONTACTS=UNVERIFIED") != NULL);
+     CHECK(strstr(last(&hw), "CMD_CH=0") != NULL);
++}
++
++static void test_session_banner(void)
++{
++    tp_context ctx;
++    fake_hw hw;
++    const tp_io io = {fake_inhibit, fake_address, fake_reply, &hw};
++    memset(&hw, 0, sizeof(hw));
++    tp_init(&ctx, &io, 0, 0x05u, 0);
++    CHECK(hw.reply_count == 0); /* power-up alone has no receiving host */
++    tp_set_link(&ctx, false, 0);
++    CHECK(hw.reply_count == 0);
++    tp_set_link(&ctx, true, 1);
++    check_session_banner(&hw, 0);
++    CHECK(strstr(hw.reply[0], "FW=" TP_FW_VERSION) != NULL);
++    CHECK(strstr(hw.reply[0], "RESET=05") != NULL);
++    CHECK(strstr(hw.reply[1], "MODE=OFF CMD_CH=0 PENDING=0 CMD_INHIBIT=1") != NULL);
++    CHECK(strstr(hw.reply[1], "FAULT=NONE LEASE_MS=0 CONTACTS=UNVERIFIED") != NULL);
++    CHECK(hw.make_count == 0 && hw.inhibited);
++
++    send(&ctx, "ID?\n", 2);
++    send(&ctx, "STATE?\n", 3);
++    CHECK(strncmp(hw.reply[3], "OK ID ", 6u) == 0);
++    CHECK(strncmp(hw.reply[4], "OK STATE ", 9u) == 0);
++    /* Unsolicited and solicited messages share the same payload formatter. */
++    CHECK(strcmp(hw.reply[0] + 6u, hw.reply[3] + 3u) == 0);
++    CHECK(strcmp(hw.reply[1] + 6u, hw.reply[4] + 3u) == 0);
++    tp_set_link(&ctx, true, 4);
++    CHECK(hw.reply_count == 5); /* no duplicate banner for an unchanged link */
++
++    tp_set_link(&ctx, false, 5);
++    CHECK(hw.reply_count == 5 && ctx.fault == TP_FAULT_NONE);
++    tp_set_link(&ctx, true, 6);
++    check_session_banner(&hw, 5);
++    CHECK(strcmp(hw.reply[0], hw.reply[5]) == 0);
++    CHECK(strcmp(hw.reply[1], hw.reply[6]) == 0);
++    CHECK(hw.make_count == 0 && hw.inhibited);
+ }
+ 
+ static void test_all_eight_channels_and_deadlines(void)
+@@ -243,22 +300,87 @@
+     CHECK(ctx.state == TP_STATE_RELEASE_WAIT && ctx.pending_channel == 2);
+ }
+ 
++static void test_idle_disconnect_reconnect_is_clean(void)
++{
++    tp_context ctx;
++    fake_hw hw;
++    setup(&ctx, &hw, 0, 0);
++    send(&ctx, "SEL", 1);
++    tp_set_link(&ctx, false, 2);
++    CHECK(!ctx.link_connected && ctx.state == TP_STATE_OFF);
++    CHECK(ctx.fault == TP_FAULT_NONE && hw.inhibited && hw.make_count == 0);
++    CHECK(ctx.drive_channel == 0 && ctx.pending_channel == 0 && !ctx.lease_active);
++    tp_set_link(&ctx, false, 3);
++    CHECK(ctx.fault == TP_FAULT_NONE);
++    tp_set_link(&ctx, true, 4);
++    send(&ctx, "ECT 1\n", 5); /* an old partial command cannot cross sessions */
++    CHECK(strcmp(last(&hw), "ERR SYNTAX") == 0 && hw.make_count == 0);
++    send(&ctx, "SELECT 1\n", 6); /* no fault clear is required */
++    CHECK(ctx.state == TP_STATE_RELEASE_WAIT);
++    tp_tick(&ctx, 56);
++    tp_tick(&ctx, 106);
++    send(&ctx, "OPEN ALL\n", 107);
++    tp_set_link(&ctx, false, 108);
++    CHECK(ctx.state == TP_STATE_OFF && ctx.fault == TP_FAULT_NONE && hw.inhibited);
++    tp_set_link(&ctx, true, 109);
++    send(&ctx, "SELECT 2\n", 110);
++    CHECK(ctx.state == TP_STATE_RELEASE_WAIT && ctx.fault == TP_FAULT_NONE);
++    CHECK(hw.make_count == 1); /* reconnect did not restore the old selection */
++}
++
+ static void test_disconnect_cancels_and_fault_latches(void)
+ {
+-    tp_context ctx;
+-    fake_hw hw;
+-    setup(&ctx, &hw, 0, 0);
+-    send(&ctx, "SELECT 4\n", 0);
+-    tp_set_link(&ctx, false, 49);
+-    tp_tick(&ctx, 1000);
+-    CHECK(hw.make_count == 0 && hw.inhibited && ctx.fault == TP_FAULT_LINK_LOSS);
+-    send(&ctx, "CLEAR FAULT\nSELECT 2\n", 1001);
+-    CHECK(hw.make_count == 0 && ctx.state == TP_STATE_FAULT);
+-    tp_set_link(&ctx, true, 1002);
+-    send(&ctx, "SELECT 2\n", 1002);
+-    CHECK(strcmp(last(&hw), "ERR FAULT") == 0);
+-    send(&ctx, "CLEAR FAULT\nSELECT 2\n", 1003);
+-    CHECK(ctx.state == TP_STATE_RELEASE_WAIT);
++    unsigned phase;
++    for (phase = 0; phase < 3u; ++phase) {
++        tp_context ctx;
++        fake_hw hw;
++        const unsigned expected_makes = phase == 0u ? 0u : 1u;
++        setup(&ctx, &hw, 0, 0);
++        send(&ctx, "SELECT 4\n", 0);
++        if (phase >= 1u) tp_tick(&ctx, 50);
++        if (phase >= 2u) tp_tick(&ctx, 100);
++        tp_set_link(&ctx, false, phase == 0u ? 49u : phase == 1u ? 75u : 101u);
++        CHECK(hw.inhibited && ctx.state == TP_STATE_FAULT);
++        CHECK(ctx.fault == TP_FAULT_LINK_LOSS);
++        CHECK(ctx.drive_channel == 0 && ctx.pending_channel == 0 && !ctx.lease_active);
++        tp_tick(&ctx, 1000);
++        CHECK(hw.make_count == expected_makes);
++        send(&ctx, "CLEAR FAULT\nSELECT 2\n", 1001);
++        CHECK(hw.make_count == expected_makes && ctx.state == TP_STATE_FAULT);
++        tp_set_link(&ctx, true, 1002);
++        CHECK(ctx.fault == TP_FAULT_LINK_LOSS && hw.inhibited);
++        send(&ctx, "SELECT 2\n", 1002);
++        CHECK(strcmp(last(&hw), "ERR FAULT") == 0);
++        send(&ctx, "CLEAR FAULT\nSELECT 2\n", 1003);
++        CHECK(ctx.state == TP_STATE_RELEASE_WAIT);
++    }
++}
++
++static void test_disconnect_preserves_existing_fault(void)
++{
++    const tp_fault faults[] = {TP_FAULT_HOST_TIMEOUT, TP_FAULT_LINK_LOSS,
++                              TP_FAULT_TRANSPORT, TP_FAULT_INVALID_ID};
++    unsigned i;
++    for (i = 0; i < sizeof(faults) / sizeof(faults[0]); ++i) {
++        tp_context ctx;
++        fake_hw hw;
++        char fault_text[40];
++        unsigned first;
++        setup(&ctx, &hw, faults[i] == TP_FAULT_INVALID_ID ? 255u : 0u, 0);
++        if (ctx.fault != faults[i]) tp_report_fault(&ctx, faults[i], 1);
++        tp_set_link(&ctx, false, 2);
++        CHECK(ctx.fault == faults[i] && ctx.state == TP_STATE_FAULT);
++        CHECK(hw.inhibited && ctx.drive_channel == 0 && ctx.pending_channel == 0);
++        first = hw.reply_count;
++        tp_set_link(&ctx, true, 3);
++        check_session_banner(&hw, first);
++        snprintf(fault_text, sizeof(fault_text), "FAULT=%s", tp_fault_name(faults[i]));
++        CHECK(strstr(hw.reply[first + 1u], fault_text) != NULL);
++        CHECK(ctx.fault == faults[i] && ctx.state == TP_STATE_FAULT);
++        send(&ctx, "OPEN ALL\n", 4);
++        tp_set_link(&ctx, false, 5);
++        CHECK(ctx.fault == faults[i] && hw.make_count == 0);
++    }
+ }
+ 
+ static void test_nonzero_and_invalid_id(void)
+@@ -333,6 +455,7 @@
+ int main(void)
+ {
+     test_startup_and_identity();
++    test_session_banner();
+     test_all_eight_channels_and_deadlines();
+     test_invalid_commands_preserve_selection();
+     test_busy_and_same_channel_idempotence();
+@@ -341,11 +464,15 @@
+     test_keepalive_and_expiry_boundary();
+     test_overlong_and_control_char_frames();
+     test_partial_frame_timeout_cannot_execute_suffix();
++    test_idle_disconnect_reconnect_is_clean();
+     test_disconnect_cancels_and_fault_latches();
++    test_disconnect_preserves_existing_fault();
+     test_nonzero_and_invalid_id();
+     test_uptime_wrap();
+     test_late_scheduler_cannot_skip_operate_guard();
+     test_fault_cancels_pending();
+-    puts("PASS: 14 core behavior test groups (native CPU, simulated GPIO/transport).");
++    puts("PASS: 17 core behavior test groups (native CPU, simulated GPIO/transport).");
++    printf("Startup banner: maximum observed %lu bytes including CRLF; bounded below 512 bytes.\n",
++           (unsigned long)max_startup_bytes);
+     return 0;
+ }
+--- a/third_party/lufa/LUFA/Drivers/USB/Class/Device/CDCClassDevice.c
++++ b/third_party/lufa/LUFA/Drivers/USB/Class/Device/CDCClassDevice.c
+@@ -353,9 +353,17 @@
+ }
+ #endif
+ 
+-void CDC_Device_Event_Stub(void)
+-{
+-
++/* Falcon compatibility patch: signature-matched default event handlers. */
++void CDC_Device_Event_Stub(USB_ClassInfo_CDC_Device_t* const CDCInterfaceInfo)
++{
++	(void)CDCInterfaceInfo;
++}
++
++void CDC_Device_BreakSent_Stub(USB_ClassInfo_CDC_Device_t* const CDCInterfaceInfo,
++                              const uint8_t Duration)
++{
++	(void)CDCInterfaceInfo;
++	(void)Duration;
+ }
+ 
+ #endif
+--- a/third_party/lufa/LUFA/Drivers/USB/Class/Device/CDCClassDevice.h
++++ b/third_party/lufa/LUFA/Drivers/USB/Class/Device/CDCClassDevice.h
+@@ -362,7 +362,13 @@
+ 				static int CDC_Device_getchar_Blocking(FILE* Stream) ATTR_NON_NULL_PTR_ARG(1);
+ 				#endif
+ 
+-				void CDC_Device_Event_Stub(void) ATTR_CONST;
++				/* Falcon compatibility patch: weak aliases must have the same
++				 * function type as their target. Void functions are not const.
++				 * See docs/LUFA_COMPATIBILITY.md in the application package. */
++				void CDC_Device_Event_Stub(USB_ClassInfo_CDC_Device_t* const CDCInterfaceInfo)
++				                            ATTR_NON_NULL_PTR_ARG(1);
++				void CDC_Device_BreakSent_Stub(USB_ClassInfo_CDC_Device_t* const CDCInterfaceInfo,
++				                                const uint8_t Duration) ATTR_NON_NULL_PTR_ARG(1);
+ 
+ 				void EVENT_CDC_Device_LineEncodingChanged(USB_ClassInfo_CDC_Device_t* const CDCInterfaceInfo)
+ 				                                          ATTR_WEAK ATTR_NON_NULL_PTR_ARG(1) ATTR_ALIAS(CDC_Device_Event_Stub);
+@@ -370,7 +376,7 @@
+ 				                                             ATTR_WEAK ATTR_NON_NULL_PTR_ARG(1) ATTR_ALIAS(CDC_Device_Event_Stub);
+ 				void EVENT_CDC_Device_BreakSent(USB_ClassInfo_CDC_Device_t* const CDCInterfaceInfo,
+ 				                                const uint8_t Duration) ATTR_WEAK ATTR_NON_NULL_PTR_ARG(1)
+-				                                ATTR_ALIAS(CDC_Device_Event_Stub);
++				                                ATTR_ALIAS(CDC_Device_BreakSent_Stub);
+ 			#endif
+ 
+ 	#endif
+--- a/third_party/lufa/LUFA/Drivers/USB/Core/Events.h
++++ b/third_party/lufa/LUFA/Drivers/USB/Core/Events.h
+@@ -331,7 +331,9 @@
+ 	#if !defined(__DOXYGEN__)
+ 		/* Function Prototypes: */
+ 			#if defined(__INCLUDE_FROM_EVENTS_C)
+-				void USB_Event_Stub(void) ATTR_CONST;
++				/* Falcon compatibility patch: a void function cannot be const.
++				 * See docs/LUFA_COMPATIBILITY.md in the application package. */
++				void USB_Event_Stub(void);
+ 
+ 				#if defined(USB_CAN_BE_BOTH)
+ 					void EVENT_USB_UIDChange(void) ATTR_WEAK ATTR_ALIAS(USB_Event_Stub);
+--- a/tools/README.md
++++ b/tools/README.md
+@@ -18,15 +18,25 @@
+ python tools/talon_cli.py --port COM5 --clear-fault --select 3 --hold 2
+ ```
+ 
+-Use your actual COM-port name. The client waits for `EVENT LINK_READY`, checks
+-the target hardware/firmware identifiers and prints all requests/responses.
++Use your actual COM-port name. The client prints the unsolicited identity/state
++banner, waits for the final `EVENT LINK_READY`, checks the target hardware/firmware
++identifiers and prints all requests/responses.
+ It sends KEEPALIVE at approximately one-second intervals only during an
+ explicitly requested hold. A `finally` block attempts OPEN ALL after any
+ selection attempt, including an error. This is not proof that contacts opened.
+ 
+ The default command performs no selection or fault clear. `--clear-fault` is
+ an explicit user action, not automatic recovery. Closing the serial session
+-deasserts DTR; the firmware then commands inhibit and latches LINK_LOSS.
++deasserts DTR. An already-off session closes without creating a fault; loss
++while selected or transitioning still inhibits and latches LINK_LOSS. Existing
++faults remain visible. The client attempts DTR deassertion and closure even if
++its OPEN ALL cleanup request is interrupted. An acknowledgment does not prove
++that mechanical contact release has completed.
++
++The connection uses 115200, 8-N-1, no flow control and explicitly asserted DTR.
++The client buffers fragmented replies across short serial-read timeouts until
++the original command deadline. Partial progress does not extend that deadline;
++overlong and non-ASCII responses still fail.
+ 
+ Client syntax and response handling have been checked locally; USB operation
+ requires the physical board and remains unverified. Never regard the client
+--- a/tools/talon_cli.py
++++ b/tools/talon_cli.py
+@@ -17,24 +17,45 @@
+ 
+ 
+ class TalonClient:
++    MAX_RESPONSE_BYTES = 256
++
+     def __init__(self, port):
+         self.port = port
+ 
+     def read_line(self, deadline: float) -> str:
+-        while time.monotonic() < deadline:
+-            data = self.port.readline(256)
+-            if not data:
+-                continue
+-            if not data.endswith(b"\n"):
+-                raise ProtocolError("Incomplete or overlong device response")
+-            try:
+-                line = data.decode("ascii").strip("\r\n")
+-            except UnicodeDecodeError as exc:
+-                raise ProtocolError("Non-ASCII device response") from exc
+-            if line:
+-                print(f"< {line}", flush=True)
+-                return line
+-        raise ProtocolError("Timed out waiting for the device; state is uncertain")
++        data = bytearray()
++        original_timeout = self.port.timeout
++        try:
++            while True:
++                remaining = deadline - time.monotonic()
++                if remaining <= 0:
++                    raise ProtocolError("Timed out waiting for the device; state is uncertain")
++                # A short serial-read timeout is not an incomplete protocol line.
++                # Keep collecting bytes without extending the transaction deadline.
++                read_timeout = (remaining if original_timeout is None else
++                                min(original_timeout, remaining))
++                if self.port.timeout != read_timeout:
++                    self.port.timeout = read_timeout
++                byte = self.port.read(1)
++                if not byte:
++                    continue
++                data.extend(byte)
++                if len(data) > self.MAX_RESPONSE_BYTES:
++                    raise ProtocolError("Overlong device response")
++                if byte == b"\n":
++                    try:
++                        line = data.decode("ascii").strip("\r\n")
++                    except UnicodeDecodeError as exc:
++                        raise ProtocolError("Non-ASCII device response") from exc
++                    data.clear()
++                    if line:
++                        print(f"< {line}", flush=True)
++                        return line
++                elif len(data) == self.MAX_RESPONSE_BYTES:
++                    raise ProtocolError("Overlong device response")
++        finally:
++            if self.port.timeout != original_timeout:
++                self.port.timeout = original_timeout
+ 
+     def wait_ready(self) -> None:
+         deadline = time.monotonic() + 5.0
+@@ -85,7 +106,10 @@
+         print("Install pyserial first: python -m pip install -r tools/requirements.txt", file=sys.stderr)
+         return 2
+ 
+-    port = serial.Serial(port=None, baudrate=115200, timeout=0.2, write_timeout=0.5)
++    port = serial.Serial(port=None, baudrate=115200, bytesize=serial.EIGHTBITS,
++                         parity=serial.PARITY_NONE, stopbits=serial.STOPBITS_ONE,
++                         xonxoff=False, rtscts=False, dsrdtr=False,
++                         timeout=0.2, write_timeout=0.5)
+     client = TalonClient(port)
+     attempted_select = False
+     failed = False
+@@ -97,8 +121,8 @@
+         port.dtr = True
+         client.wait_ready()
+         identity = client.request("ID?", "OK ID ")
+-        if "HW=REVA.4 " not in identity or "FW=0.1.0-diag " not in identity:
+-            raise ProtocolError("This client exercise requires REVA.4 / 0.1.0-diag")
++        if "HW=REVA.4 " not in identity or "FW=0.1.1-diag " not in identity:
++            raise ProtocolError("This client exercise requires REVA.4 / 0.1.1-diag")
+         client.request("STATE?", "OK STATE ")
+         if args.clear_fault:
+             client.request("CLEAR FAULT", "OK COMPLETE CLEAR FAULT")
+@@ -116,14 +140,19 @@
+         print(f"Error: {exc}", file=sys.stderr)
+         failed = True
+     finally:
+-        if attempted_select and port.is_open:
+-            try:
+-                client.request("OPEN ALL", "OK COMPLETE OPEN ALL")
+-            except (ProtocolError, OSError, serial.SerialException) as exc:
+-                print(f"Could not confirm the inhibit command: {exc}", file=sys.stderr)
+-                failed = True
+-        if port.is_open:
+-            port.close()
++        try:
++            if attempted_select and port.is_open:
++                try:
++                    client.request("OPEN ALL", "OK COMPLETE OPEN ALL")
++                except (ProtocolError, OSError, serial.SerialException, KeyboardInterrupt) as exc:
++                    print(f"Could not confirm the inhibit command: {exc}", file=sys.stderr)
++                    failed = True
++        finally:
++            if port.is_open:
++                try:
++                    port.dtr = False
++                finally:
++                    port.close()
+     return 1 if failed else 0
+ 
+ 

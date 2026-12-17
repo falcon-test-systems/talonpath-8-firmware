@@ -1,0 +1,18 @@
+avr-gcc (AVR_8_bit_GNU_Toolchain_4.0.0_52) 15.1.0
+Copyright (C) 2025 Free Software Foundation, Inc.
+This is free software; see the source for copying conditions.  There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+
+
+$ make -C firmware/avr BENCH_PRIVATE_TEST=1 AVR_PREFIX=/workspace/scratch/e76ffc6612da/deps/microchip-avr-4.0.0/avr8-gnu-toolchain-linux_x86_64/bin/avr- BUILD_DIR=/workspace/scratch/e76ffc6612da/work/talonpath8-approved-fixes/verification/approved_fixes/gcc15_1_build
+make: Entering directory '/workspace/scratch/e76ffc6612da/work/talonpath8-approved-fixes/firmware/avr'
+Makefile:14: PRIVATE LAB ONLY: 1209:0001 must not be used for distributed or sold devices
+/workspace/scratch/e76ffc6612da/deps/microchip-avr-4.0.0/avr8-gnu-toolchain-linux_x86_64/bin/avr-gcc -I../../third_party/lufa/LUFA/.. -IConfig -DUSE_LUFA_CONFIG_HEADER -DF_CPU=16000000UL -DF_USB=16000000UL -DARCH=ARCH_AVR8 -DBOARD=BOARD_NONE -DUSB_VID=0x1209 -DUSB_PID=0x0001 -DBENCH_PRIVATE_TEST=1 -mmcu=atmega32u4 -std=gnu99 -Os -Wall -Wextra -Werror -ffunction-sections -fdata-sections -fno-strict-aliasing main.c Descriptors.c ../core/talon.c ../../third_party/lufa/LUFA/Drivers/USB/Core/AVR8/Device_AVR8.c ../../third_party/lufa/LUFA/Drivers/USB/Core/AVR8/Endpoint_AVR8.c ../../third_party/lufa/LUFA/Drivers/USB/Core/AVR8/EndpointStream_AVR8.c ../../third_party/lufa/LUFA/Drivers/USB/Core/DeviceStandardReq.c ../../third_party/lufa/LUFA/Drivers/USB/Core/AVR8/USBController_AVR8.c ../../third_party/lufa/LUFA/Drivers/USB/Core/AVR8/USBInterrupt_AVR8.c ../../third_party/lufa/LUFA/Drivers/USB/Core/ConfigDescriptors.c ../../third_party/lufa/LUFA/Drivers/USB/Core/Events.c ../../third_party/lufa/LUFA/Drivers/USB/Core/USBTask.c ../../third_party/lufa/LUFA/Drivers/USB/Class/Device/CDCClassDevice.c -mmcu=atmega32u4 -Wl,--gc-sections,-Map,/workspace/scratch/e76ffc6612da/work/talonpath8-approved-fixes/verification/approved_fixes/gcc15_1_build/talonpath8-diag.map -o /workspace/scratch/e76ffc6612da/work/talonpath8-approved-fixes/verification/approved_fixes/gcc15_1_build/talonpath8-diag.elf
+/workspace/scratch/e76ffc6612da/deps/microchip-avr-4.0.0/avr8-gnu-toolchain-linux_x86_64/bin/avr-objcopy -O ihex -R .eeprom /workspace/scratch/e76ffc6612da/work/talonpath8-approved-fixes/verification/approved_fixes/gcc15_1_build/talonpath8-diag.elf /workspace/scratch/e76ffc6612da/work/talonpath8-approved-fixes/verification/approved_fixes/gcc15_1_build/talonpath8-diag.hex
+# Standard binutils format works with both old and current AVR toolchains.
+/workspace/scratch/e76ffc6612da/deps/microchip-avr-4.0.0/avr8-gnu-toolchain-linux_x86_64/bin/avr-size --format=berkeley /workspace/scratch/e76ffc6612da/work/talonpath8-approved-fixes/verification/approved_fixes/gcc15_1_build/talonpath8-diag.elf
+   text	   data	    bss	    dec	    hex	filename
+   8118	    666	    638	   9422	   24ce	/workspace/scratch/e76ffc6612da/work/talonpath8-approved-fixes/verification/approved_fixes/gcc15_1_build/talonpath8-diag.elf
+make: Leaving directory '/workspace/scratch/e76ffc6612da/work/talonpath8-approved-fixes/firmware/avr'
+
+EXIT_CODE=0

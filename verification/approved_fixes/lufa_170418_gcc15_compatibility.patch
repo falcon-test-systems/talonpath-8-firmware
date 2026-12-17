@@ -1,0 +1,135 @@
+--- a/firmware/avr/Makefile
++++ b/firmware/avr/Makefile
+@@ -24,7 +24,11 @@
+ 
+ include $(LUFA_PATH)/Build/LUFA/lufa-sources.mk
+ 
+-SOURCES := main.c Descriptors.c ../core/talon.c $(LUFA_SRC_USB_DEVICE) $(LUFA_PATH)/Drivers/USB/Class/Device/CDCClassDevice.c
++# LUFA's generic device list includes the host-side HID report parser. This
++# image implements CDC only and does not use that parser. Keep unrelated HID
++# code out of the build instead of suppressing its compiler diagnostics.
++LUFA_CDC_DEVICE_SOURCES := $(filter-out %/Drivers/USB/Class/Common/HIDParser.c,$(LUFA_SRC_USB_DEVICE))
++SOURCES := main.c Descriptors.c ../core/talon.c $(LUFA_CDC_DEVICE_SOURCES) $(LUFA_PATH)/Drivers/USB/Class/Device/CDCClassDevice.c
+ HEADERS := Descriptors.h Config/LUFAConfig.h ../core/talon.h
+ CC := $(AVR_PREFIX)gcc
+ OBJCOPY := $(AVR_PREFIX)objcopy
+@@ -53,7 +57,8 @@
+ 	$(OBJCOPY) -O ihex -R .eeprom $< $@
+ 
+ size: $(TARGET).elf
+-	$(SIZE) -C --mcu=$(MCU) $<
++	# Standard binutils format works with both old and current AVR toolchains.
++	$(SIZE) --format=berkeley $<
+ 
+ clean:
+ 	rm -rf $(BUILD_DIR)
+--- a/third_party/lufa/LUFA/Drivers/USB/Core/Events.h
++++ b/third_party/lufa/LUFA/Drivers/USB/Core/Events.h
+@@ -331,7 +331,9 @@
+ 	#if !defined(__DOXYGEN__)
+ 		/* Function Prototypes: */
+ 			#if defined(__INCLUDE_FROM_EVENTS_C)
+-				void USB_Event_Stub(void) ATTR_CONST;
++				/* Falcon compatibility patch: a void function cannot be const.
++				 * See docs/LUFA_COMPATIBILITY.md in the application package. */
++				void USB_Event_Stub(void);
+ 
+ 				#if defined(USB_CAN_BE_BOTH)
+ 					void EVENT_USB_UIDChange(void) ATTR_WEAK ATTR_ALIAS(USB_Event_Stub);
+--- a/third_party/lufa/LUFA/Drivers/USB/Class/Device/CDCClassDevice.h
++++ b/third_party/lufa/LUFA/Drivers/USB/Class/Device/CDCClassDevice.h
+@@ -362,7 +362,13 @@
+ 				static int CDC_Device_getchar_Blocking(FILE* Stream) ATTR_NON_NULL_PTR_ARG(1);
+ 				#endif
+ 
+-				void CDC_Device_Event_Stub(void) ATTR_CONST;
++				/* Falcon compatibility patch: weak aliases must have the same
++				 * function type as their target. Void functions are not const.
++				 * See docs/LUFA_COMPATIBILITY.md in the application package. */
++				void CDC_Device_Event_Stub(USB_ClassInfo_CDC_Device_t* const CDCInterfaceInfo)
++				                            ATTR_NON_NULL_PTR_ARG(1);
++				void CDC_Device_BreakSent_Stub(USB_ClassInfo_CDC_Device_t* const CDCInterfaceInfo,
++				                                const uint8_t Duration) ATTR_NON_NULL_PTR_ARG(1);
+ 
+ 				void EVENT_CDC_Device_LineEncodingChanged(USB_ClassInfo_CDC_Device_t* const CDCInterfaceInfo)
+ 				                                          ATTR_WEAK ATTR_NON_NULL_PTR_ARG(1) ATTR_ALIAS(CDC_Device_Event_Stub);
+@@ -370,7 +376,7 @@
+ 				                                             ATTR_WEAK ATTR_NON_NULL_PTR_ARG(1) ATTR_ALIAS(CDC_Device_Event_Stub);
+ 				void EVENT_CDC_Device_BreakSent(USB_ClassInfo_CDC_Device_t* const CDCInterfaceInfo,
+ 				                                const uint8_t Duration) ATTR_WEAK ATTR_NON_NULL_PTR_ARG(1)
+-				                                ATTR_ALIAS(CDC_Device_Event_Stub);
++				                                ATTR_ALIAS(CDC_Device_BreakSent_Stub);
+ 			#endif
+ 
+ 	#endif
+--- a/third_party/lufa/LUFA/Drivers/USB/Class/Device/CDCClassDevice.c
++++ b/third_party/lufa/LUFA/Drivers/USB/Class/Device/CDCClassDevice.c
+@@ -353,9 +353,17 @@
+ }
+ #endif
+ 
+-void CDC_Device_Event_Stub(void)
+-{
+-
++/* Falcon compatibility patch: signature-matched default event handlers. */
++void CDC_Device_Event_Stub(USB_ClassInfo_CDC_Device_t* const CDCInterfaceInfo)
++{
++	(void)CDCInterfaceInfo;
++}
++
++void CDC_Device_BreakSent_Stub(USB_ClassInfo_CDC_Device_t* const CDCInterfaceInfo,
++                              const uint8_t Duration)
++{
++	(void)CDCInterfaceInfo;
++	(void)Duration;
+ }
+ 
+ #endif
+--- a/THIRD_PARTY.md
++++ b/THIRD_PARTY.md
+@@ -4,20 +4,34 @@
+ 
+ Upstream: https://github.com/abcminiuser/lufa/tree/LUFA-170418
+ 
+-The unmodified LUFA library is retained under `third_party/lufa/LUFA` together
+-with `License.txt`. Its copyright, permission notice and warranty disclaimer
+-must remain with copies and supporting documentation, in accordance with
+-that license. The Falcon application uses BOARD_NONE and no LUFA board LED
+-driver. Exact downloaded archive hashes are in
+-`verification/dependency_download_manifest.json`.
++LUFA 170418 is retained under `third_party/lufa/LUFA` together with
++`License.txt`, with a small local compatibility patch for current AVR-GCC.
++The patch removes invalid `const` annotations on void event stubs and gives
++the CDC weak-alias targets matching parameter lists. The application Makefile
++also excludes the unused HID report parser from this CDC-only build.
++
++The exact three modified LUFA files and the rationale are documented in
++`docs/LUFA_COMPATIBILITY.md`; the recorded patch and compiler evidence are in
++`verification/approved_fixes/`. This is not an upstream LUFA version upgrade.
++Original downloaded archive hashes remain in
++`verification/dependency_download_manifest.json` and identify the upstream
++archive, not the subsequently patched source tree.
++
++LUFA's copyright, permission notice and warranty disclaimer remain intact
++and must remain with copies and supporting documentation in accordance with
++its license. The Falcon application uses BOARD_NONE and no LUFA board LED
++driver.
+ 
+ ## AVR toolchain
+ 
+-The recorded build uses AVR-GCC 7.3.0 from the official Arduino-hosted
+-AVR-GCC 7.3.0-atmel3.6.1-arduino7 distribution. The toolchain is not included
+-in this package. That distribution name does not mean the firmware uses
+-Arduino's core or bootloader. Compiler output/version evidence and the
+-original download URL/hash are included under `verification/`.
++The compatibility patch has been built with AVR-GCC 15.1.0 from Microchip's
++AVR 8-bit GNU Toolchain 4.0.0_52 and with the previously used AVR-GCC 7.3.0
++from the official Arduino-hosted AVR-GCC 7.3.0-atmel3.6.1-arduino7
++distribution. Toolchains are not included in this package. The latter
++distribution name does not mean the firmware uses Arduino's core or
++bootloader. Compiler output/version evidence is retained under
++`verification/approved_fixes/`; the original release evidence remains under
++`verification/`. See the current validation record for the final release build.
+ 
+ ## Optional host dependency
+ 

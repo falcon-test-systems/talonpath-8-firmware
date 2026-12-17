@@ -1,0 +1,8 @@
+COMMAND: ['make', 'test-sanitize']
+mkdir -p build
+cc -std=c99 -g -O1 -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer -Ifirmware/core firmware/core/talon.c tests/test_core.c -o build/test_core_sanitize
+ASAN_OPTIONS=detect_leaks=0 ./build/test_core_sanitize
+PASS: 17 core behavior test groups (native CPU, simulated GPIO/transport).
+Startup banner: maximum observed 254 bytes including CRLF; bounded below 512 bytes.
+
+EXIT_CODE=0

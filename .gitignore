@@ -1,0 +1,6 @@
+/build/
+/firmware/avr/build/
+/verification/approved_fixes/*_build/
+__pycache__/
+*.py[cod]
+.venv/

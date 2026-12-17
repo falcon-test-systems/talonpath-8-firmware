@@ -1,0 +1,52 @@
+[
+  {
+    "compiler": "gcc15_1",
+    "exit_code": 0,
+    "compiler_version": "avr-gcc (AVR_8_bit_GNU_Toolchain_4.0.0_52) 15.1.0",
+    "flash_bytes": 8784,
+    "static_sram_bytes": 1304,
+    "sha256_elf": "9182c9b7242f2f9f50fffb5622d05cf4836475aeb60420adb7a5b556d7c1de0d",
+    "sha256_hex": "b66f43e7c458ebd0470083a6de2a18d179f768e2778b893a83e529914a48ab81",
+    "event_symbols": [
+      "00000710 T EVENT_USB_Device_Disconnect",
+      "00000718 T EVENT_USB_Device_Reset",
+      "00000728 T EVENT_USB_Device_Suspend",
+      "0000072c T EVENT_USB_Device_ConfigurationChanged",
+      "00000744 T EVENT_USB_Device_ControlRequest",
+      "0000074c T EVENT_CDC_Device_ControLineStateChanged",
+      "0000173c W EVENT_USB_Device_Connect",
+      "0000173c W EVENT_USB_Device_StartOfFrame",
+      "0000173c W EVENT_USB_Device_WakeUp",
+      "0000173c T USB_Event_Stub",
+      "000017c0 T CDC_Device_Event_Stub",
+      "000017c0 W EVENT_CDC_Device_LineEncodingChanged",
+      "000017c2 T CDC_Device_BreakSent_Stub",
+      "000017c2 W EVENT_CDC_Device_BreakSent"
+    ]
+  },
+  {
+    "compiler": "gcc7_3",
+    "exit_code": 0,
+    "compiler_version": "avr-gcc (GCC) 7.3.0",
+    "flash_bytes": 8596,
+    "static_sram_bytes": 1304,
+    "sha256_elf": "f7f894c3c7371e0a3ade342cd1c5f2e199f3d8008d2836f468ea8e3c9996bd18",
+    "sha256_hex": "ea3f2f2a15aafa32a1cbc71faa1305a20ec316d7835559daa3d1f5d8838e6edd",
+    "event_symbols": [
+      "00000740 T EVENT_USB_Device_Disconnect",
+      "00000748 T EVENT_USB_Device_Reset",
+      "00000758 T EVENT_USB_Device_Suspend",
+      "0000075c T EVENT_USB_Device_ConfigurationChanged",
+      "00000774 T EVENT_USB_Device_ControlRequest",
+      "0000077c T EVENT_CDC_Device_ControLineStateChanged",
+      "000016bc W EVENT_USB_Device_Connect",
+      "000016bc W EVENT_USB_Device_StartOfFrame",
+      "000016bc W EVENT_USB_Device_WakeUp",
+      "000016bc T USB_Event_Stub",
+      "00001746 T CDC_Device_Event_Stub",
+      "00001746 W EVENT_CDC_Device_LineEncodingChanged",
+      "00001748 T CDC_Device_BreakSent_Stub",
+      "00001748 W EVENT_CDC_Device_BreakSent"
+    ]
+  }
+]

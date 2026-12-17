@@ -1,0 +1,14 @@
+COMMAND: ['make', 'test']
+mkdir -p build
+cc -std=c99 -O2 -Wall -Wextra -Werror -pedantic -Ifirmware/core firmware/core/talon.c tests/test_core.c -o build/test_core
+./build/test_core
+PASS: 17 core behavior test groups (native CPU, simulated GPIO/transport).
+Startup banner: maximum observed 254 bytes including CRLF; bounded below 512 bytes.
+python3 tests/test_cli.py
+................
+----------------------------------------------------------------------
+Ran 16 tests in 0.025s
+
+OK
+
+EXIT_CODE=0

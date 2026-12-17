@@ -1,0 +1,32 @@
+[
+  {
+    "path": "firmware/avr/Makefile",
+    "before_sha256": "29a4c83a39344a687b1b300ee20afb609adc0425d6d0c1bd130c00bede8f49bd",
+    "after_sha256": "3e68aa27833af230982c299e22fdd2dd66664e1cf04c79c2c309dae4e9f5f8cb"
+  },
+  {
+    "path": "third_party/lufa/LUFA/Drivers/USB/Core/Events.h",
+    "before_sha256": "d32e836842ca20841dd243013e25bc06bb88132f264bfdf2037f1cf76d78b712",
+    "after_sha256": "34b10686be1c03e94161eaedda6bcf8e09e1f66f9686075ebc639633d9434885"
+  },
+  {
+    "path": "third_party/lufa/LUFA/Drivers/USB/Class/Device/CDCClassDevice.h",
+    "before_sha256": "9cdca6844e9b9fae24e567d309ed2b541d424a86f1edd733b381a3b7e83dd828",
+    "after_sha256": "a7276554b06aba7249f826400c18e4dcc52cd54bccf09a8074eb96a1bb6681e7"
+  },
+  {
+    "path": "third_party/lufa/LUFA/Drivers/USB/Class/Device/CDCClassDevice.c",
+    "before_sha256": "47bc508d8d51a02f1b22aae9fc961ffc8a4fbdaf1ed8d6ca7b1283438f9971e2",
+    "after_sha256": "2d80bb8654f0017887e13088c534d8c570e1ff869ed332715347984d6c18e751"
+  },
+  {
+    "path": "THIRD_PARTY.md",
+    "before_sha256": "0bd069bb12e0484eafe75ae30b4e89f27ed16e94078282a7844993695d4274ff",
+    "after_sha256": "63e1a93f1347a1394cf92ee9828315d1e3358132e97fea48c70d8d2a4341dfaf"
+  },
+  {
+    "path": "docs/LUFA_COMPATIBILITY.md",
+    "before_sha256": null,
+    "after_sha256": "a6f388dfca4816c0c195c417313ad011c75f95e706acdd5b89190657c8adcc90"
+  }
+]

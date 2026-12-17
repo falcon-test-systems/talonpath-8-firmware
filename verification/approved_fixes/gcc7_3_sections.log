@@ -1,0 +1,16 @@
+/workspace/scratch/e76ffc6612da/work/talonpath8-approved-fixes/verification/approved_fixes/gcc7_3_build/talonpath8-diag.elf  :
+section                     size      addr
+.data                        666   8388864
+.text                       7930         0
+.bss                         637   8389530
+.noinit                        1   8390167
+.comment                      17         0
+.note.gnu.avr.deviceinfo      64         0
+.debug_aranges               224         0
+.debug_info                 3745         0
+.debug_abbrev               2550         0
+.debug_line                 1324         0
+.debug_str                   881         0
+Total                      18039
+
+

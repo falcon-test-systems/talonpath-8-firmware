@@ -1,0 +1,971 @@
+{
+  "review": "Firmware interface review against freshly exported native REVA.4 schematic",
+  "scope": "Read-only schematic/connectivity review; no hardware measurements, simulation, firmware execution, fuse verification or electrical qualification.",
+  "export_command": "kicad-cli sch export netlist --format kicadxml --output <scratch>/verification/reva4_fresh_netlist.xml <source>/kicad/TalonPath-8_REVA4.kicad_sch",
+  "inputs": [
+    {
+      "path": "/workspace/scratch/e76ffc6612da/sources/reva4/TalonPath-8_REVA4/kicad/TalonPath-8_REVA4.kicad_sch",
+      "sha256": "48a39612cb4629c0d5fefb14ed02828ff647e851eb999e86edd7a0dc3d671de0"
+    },
+    {
+      "path": "/workspace/scratch/e76ffc6612da/sources/reva4/TalonPath-8_REVA4/verification/current_schematic.net.xml",
+      "sha256": "7037bf44e4e6114a9b8fa467d738e950eae85bf18d86cde0750372d0de445d26"
+    },
+    {
+      "path": "/workspace/scratch/e76ffc6612da/verification/reva4_fresh_netlist.xml",
+      "sha256": "bf530749b4e6d2a1ec7babd89e815ad06b9e8fcd3cf147aa9078ff936f08c040"
+    }
+  ],
+  "component_counts": {
+    "fresh": 100,
+    "stored": 100
+  },
+  "reviewed_refs": [
+    "U2",
+    "U5",
+    "U6",
+    "JP1",
+    "JP2",
+    "JP3",
+    "JP4",
+    "JP5",
+    "JP6",
+    "J3",
+    "J4",
+    "J5",
+    "J16",
+    "J17"
+  ],
+  "selected_ref_differences": [],
+  "all_ref_net_name_differences": [],
+  "checks": {
+    "mcu_value": "ATmega32U4-AU",
+    "clock_components": {
+      "Y1": {
+        "value": "16MHz / CL12pF",
+        "footprint": "Crystal:Crystal_SMD_HC49-SD_HandSoldering"
+      }
+    },
+    "pb0_inhibit": true,
+    "pb4_address_a0": true,
+    "pb5_address_a1": true,
+    "pb6_address_a2": true,
+    "pb7_reserved": true,
+    "pf0_id_bit_0": true,
+    "pf1_id_bit_1": true,
+    "pe6_status_led": true,
+    "pd2_uart_rx": true,
+    "pd3_uart_tx": true,
+    "reset_gates_decoder": true,
+    "jp2_gates_decoder": true,
+    "no_jp1_coil_supply_mcu_sense": true,
+    "no_jp2_run_permit_mcu_sense": true,
+    "j16_j17_parallel": true,
+    "R11": {
+      "value": "10k",
+      "pins": {
+        "1": {
+          "net": "+5V",
+          "function": "",
+          "type": "passive"
+        },
+        "2": {
+          "net": "/MUX_INHIBIT",
+          "function": "",
+          "type": "passive"
+        }
+      }
+    },
+    "R12": {
+      "value": "10k",
+      "pins": {
+        "1": {
+          "net": "+5V",
+          "function": "",
+          "type": "passive"
+        },
+        "2": {
+          "net": "/RUN_PERMIT_N",
+          "function": "",
+          "type": "passive"
+        }
+      }
+    },
+    "R13": {
+      "value": "100k",
+      "pins": {
+        "1": {
+          "net": "/MUX_A0",
+          "function": "",
+          "type": "passive"
+        },
+        "2": {
+          "net": "GND",
+          "function": "",
+          "type": "passive"
+        }
+      }
+    },
+    "R14": {
+      "value": "100k",
+      "pins": {
+        "1": {
+          "net": "/MUX_A1",
+          "function": "",
+          "type": "passive"
+        },
+        "2": {
+          "net": "GND",
+          "function": "",
+          "type": "passive"
+        }
+      }
+    },
+    "R15": {
+      "value": "100k",
+      "pins": {
+        "1": {
+          "net": "/MUX_A2",
+          "function": "",
+          "type": "passive"
+        },
+        "2": {
+          "net": "GND",
+          "function": "",
+          "type": "passive"
+        }
+      }
+    },
+    "R29": {
+      "value": "2k2 / DNP",
+      "pins": {
+        "1": {
+          "net": "+5V",
+          "function": "",
+          "type": "passive"
+        },
+        "2": {
+          "net": "/I2C_SCL_SPARE",
+          "function": "",
+          "type": "passive"
+        }
+      }
+    },
+    "R30": {
+      "value": "2k2 / DNP",
+      "pins": {
+        "1": {
+          "net": "+5V",
+          "function": "",
+          "type": "passive"
+        },
+        "2": {
+          "net": "/I2C_SDA_SPARE",
+          "function": "",
+          "type": "passive"
+        }
+      }
+    },
+    "R7": {
+      "value": "10k",
+      "pins": {
+        "1": {
+          "net": "+5V",
+          "function": "",
+          "type": "passive"
+        },
+        "2": {
+          "net": "/USER0_N",
+          "function": "",
+          "type": "passive"
+        }
+      }
+    },
+    "R8": {
+      "value": "10k",
+      "pins": {
+        "1": {
+          "net": "+5V",
+          "function": "",
+          "type": "passive"
+        },
+        "2": {
+          "net": "/USER1_N",
+          "function": "",
+          "type": "passive"
+        }
+      }
+    },
+    "pd0_i2c_scl": true,
+    "pd1_i2c_sda": true,
+    "pe2_hwb_to_jp3": true,
+    "status_led_active_high_path": true
+  },
+  "pin_map": {
+    "U2": {
+      "value": "ATmega32U4-AU",
+      "pins": {
+        "1": {
+          "net": "/STATUS_LED",
+          "function": "PE6_1",
+          "type": "bidirectional"
+        },
+        "2": {
+          "net": "+5V",
+          "function": "UVCC_2",
+          "type": "power_in"
+        },
+        "3": {
+          "net": "/USB_DM_MCU",
+          "function": "D-_3",
+          "type": "bidirectional"
+        },
+        "4": {
+          "net": "/USB_DP_MCU",
+          "function": "D+_4",
+          "type": "bidirectional"
+        },
+        "5": {
+          "net": "GND",
+          "function": "UGND_5",
+          "type": "passive"
+        },
+        "6": {
+          "net": "/UCAP",
+          "function": "UCAP_6",
+          "type": "passive"
+        },
+        "7": {
+          "net": "USB_VBUS",
+          "function": "VBUS_7",
+          "type": "input"
+        },
+        "8": {
+          "net": "/MUX_INHIBIT",
+          "function": "PB0_8",
+          "type": "bidirectional"
+        },
+        "9": {
+          "net": "/ISP_SCK",
+          "function": "PB1_9",
+          "type": "bidirectional"
+        },
+        "10": {
+          "net": "/ISP_MOSI",
+          "function": "PB2_10",
+          "type": "bidirectional"
+        },
+        "11": {
+          "net": "/ISP_MISO",
+          "function": "PB3_11",
+          "type": "bidirectional"
+        },
+        "12": {
+          "net": "/MUX_A3_RESERVED",
+          "function": "PB7_12",
+          "type": "bidirectional"
+        },
+        "13": {
+          "net": "/RESET_N",
+          "function": "~{RESET}_13",
+          "type": "input"
+        },
+        "14": {
+          "net": "+5V",
+          "function": "VCC_14",
+          "type": "power_in"
+        },
+        "15": {
+          "net": "GND",
+          "function": "GND_15",
+          "type": "power_in"
+        },
+        "16": {
+          "net": "/XTAL2",
+          "function": "XTAL2_16",
+          "type": "output"
+        },
+        "17": {
+          "net": "/XTAL1",
+          "function": "XTAL1_17",
+          "type": "input"
+        },
+        "18": {
+          "net": "/I2C_SCL_SPARE",
+          "function": "PD0_18",
+          "type": "bidirectional"
+        },
+        "19": {
+          "net": "/I2C_SDA_SPARE",
+          "function": "PD1_19",
+          "type": "bidirectional"
+        },
+        "20": {
+          "net": "/UART_RX",
+          "function": "PD2_20",
+          "type": "bidirectional"
+        },
+        "21": {
+          "net": "/UART_TX",
+          "function": "PD3_21",
+          "type": "bidirectional"
+        },
+        "22": {
+          "net": "unconnected-(U2-PD5-Pad22)",
+          "function": "PD5_22",
+          "type": "bidirectional+no_connect"
+        },
+        "23": {
+          "net": "GND",
+          "function": "GND_23",
+          "type": "passive"
+        },
+        "24": {
+          "net": "+5V",
+          "function": "AVCC_24",
+          "type": "power_in"
+        },
+        "25": {
+          "net": "unconnected-(U2-PD4-Pad25)",
+          "function": "PD4_25",
+          "type": "bidirectional+no_connect"
+        },
+        "26": {
+          "net": "unconnected-(U2-PD6-Pad26)",
+          "function": "PD6_26",
+          "type": "bidirectional+no_connect"
+        },
+        "27": {
+          "net": "unconnected-(U2-PD7-Pad27)",
+          "function": "PD7_27",
+          "type": "bidirectional+no_connect"
+        },
+        "28": {
+          "net": "/MUX_A0",
+          "function": "PB4_28",
+          "type": "bidirectional"
+        },
+        "29": {
+          "net": "/MUX_A1",
+          "function": "PB5_29",
+          "type": "bidirectional"
+        },
+        "30": {
+          "net": "/MUX_A2",
+          "function": "PB6_30",
+          "type": "bidirectional"
+        },
+        "31": {
+          "net": "unconnected-(U2-PC6-Pad31)",
+          "function": "PC6_31",
+          "type": "bidirectional+no_connect"
+        },
+        "32": {
+          "net": "unconnected-(U2-PC7-Pad32)",
+          "function": "PC7_32",
+          "type": "bidirectional+no_connect"
+        },
+        "33": {
+          "net": "/HWB_N",
+          "function": "~{HWB}/PE2_33",
+          "type": "bidirectional"
+        },
+        "34": {
+          "net": "+5V",
+          "function": "VCC_34",
+          "type": "passive"
+        },
+        "35": {
+          "net": "GND",
+          "function": "GND_35",
+          "type": "passive"
+        },
+        "36": {
+          "net": "/JTAG_TDI",
+          "function": "PF7_36",
+          "type": "bidirectional"
+        },
+        "37": {
+          "net": "/JTAG_TDO",
+          "function": "PF6_37",
+          "type": "bidirectional"
+        },
+        "38": {
+          "net": "/JTAG_TMS",
+          "function": "PF5_38",
+          "type": "bidirectional"
+        },
+        "39": {
+          "net": "/JTAG_TCK",
+          "function": "PF4_39",
+          "type": "bidirectional"
+        },
+        "40": {
+          "net": "/USER1_N",
+          "function": "PF1_40",
+          "type": "bidirectional"
+        },
+        "41": {
+          "net": "/USER0_N",
+          "function": "PF0_41",
+          "type": "bidirectional"
+        },
+        "42": {
+          "net": "/AREF",
+          "function": "AREF_42",
+          "type": "passive"
+        },
+        "43": {
+          "net": "GND",
+          "function": "GND_43",
+          "type": "passive"
+        },
+        "44": {
+          "net": "+5V",
+          "function": "AVCC_44",
+          "type": "passive"
+        }
+      }
+    },
+    "U5": {
+      "value": "CD74HC238M96",
+      "pins": {
+        "1": {
+          "net": "/MUX_A0",
+          "function": "A0_1",
+          "type": "input"
+        },
+        "2": {
+          "net": "/MUX_A1",
+          "function": "A1_2",
+          "type": "input"
+        },
+        "3": {
+          "net": "/MUX_A2",
+          "function": "A2_3",
+          "type": "input"
+        },
+        "4": {
+          "net": "/MUX_INHIBIT",
+          "function": "~{E1}_4",
+          "type": "input"
+        },
+        "5": {
+          "net": "/RUN_PERMIT_N",
+          "function": "~{E2}_5",
+          "type": "input"
+        },
+        "6": {
+          "net": "/RESET_N",
+          "function": "E3_6",
+          "type": "input"
+        },
+        "7": {
+          "net": "/RELAY_CMD8",
+          "function": "Y7_7",
+          "type": "output"
+        },
+        "8": {
+          "net": "GND",
+          "function": "GND_8",
+          "type": "power_in"
+        },
+        "9": {
+          "net": "/RELAY_CMD7",
+          "function": "Y6_9",
+          "type": "output"
+        },
+        "10": {
+          "net": "/RELAY_CMD6",
+          "function": "Y5_10",
+          "type": "output"
+        },
+        "11": {
+          "net": "/RELAY_CMD5",
+          "function": "Y4_11",
+          "type": "output"
+        },
+        "12": {
+          "net": "/RELAY_CMD4",
+          "function": "Y3_12",
+          "type": "output"
+        },
+        "13": {
+          "net": "/RELAY_CMD3",
+          "function": "Y2_13",
+          "type": "output"
+        },
+        "14": {
+          "net": "/RELAY_CMD2",
+          "function": "Y1_14",
+          "type": "output"
+        },
+        "15": {
+          "net": "/RELAY_CMD1",
+          "function": "Y0_15",
+          "type": "output"
+        },
+        "16": {
+          "net": "+5V",
+          "function": "VCC_16",
+          "type": "power_in"
+        }
+      }
+    },
+    "U6": {
+      "value": "TBD62083AFWG",
+      "pins": {
+        "1": {
+          "net": "/RELAY_CMD1",
+          "function": "IN1_1",
+          "type": "input"
+        },
+        "2": {
+          "net": "/RELAY_CMD2",
+          "function": "IN2_2",
+          "type": "input"
+        },
+        "3": {
+          "net": "/RELAY_CMD3",
+          "function": "IN3_3",
+          "type": "input"
+        },
+        "4": {
+          "net": "/RELAY_CMD4",
+          "function": "IN4_4",
+          "type": "input"
+        },
+        "5": {
+          "net": "/RELAY_CMD5",
+          "function": "IN5_5",
+          "type": "input"
+        },
+        "6": {
+          "net": "/RELAY_CMD6",
+          "function": "IN6_6",
+          "type": "input"
+        },
+        "7": {
+          "net": "/RELAY_CMD7",
+          "function": "IN7_7",
+          "type": "input"
+        },
+        "8": {
+          "net": "/RELAY_CMD8",
+          "function": "IN8_8",
+          "type": "input"
+        },
+        "9": {
+          "net": "GND",
+          "function": "GND_9",
+          "type": "power_in"
+        },
+        "10": {
+          "net": "+5V_COIL",
+          "function": "CLAMP_COM_10",
+          "type": "passive"
+        },
+        "11": {
+          "net": "/COIL_8_LOW",
+          "function": "OUT8_11",
+          "type": "open_collector"
+        },
+        "12": {
+          "net": "/COIL_7_LOW",
+          "function": "OUT7_12",
+          "type": "open_collector"
+        },
+        "13": {
+          "net": "/COIL_6_LOW",
+          "function": "OUT6_13",
+          "type": "open_collector"
+        },
+        "14": {
+          "net": "/COIL_5_LOW",
+          "function": "OUT5_14",
+          "type": "open_collector"
+        },
+        "15": {
+          "net": "/COIL_4_LOW",
+          "function": "OUT4_15",
+          "type": "open_collector"
+        },
+        "16": {
+          "net": "/COIL_3_LOW",
+          "function": "OUT3_16",
+          "type": "open_collector"
+        },
+        "17": {
+          "net": "/COIL_2_LOW",
+          "function": "OUT2_17",
+          "type": "open_collector"
+        },
+        "18": {
+          "net": "/COIL_1_LOW",
+          "function": "OUT1_18",
+          "type": "open_collector"
+        }
+      }
+    },
+    "JP1": {
+      "value": "COIL POWER",
+      "pins": {
+        "1": {
+          "net": "+5V",
+          "function": "Pin_1_1",
+          "type": "passive"
+        },
+        "2": {
+          "net": "+5V_COIL",
+          "function": "Pin_2_2",
+          "type": "passive"
+        }
+      }
+    },
+    "JP2": {
+      "value": "RUN ENABLE",
+      "pins": {
+        "1": {
+          "net": "/RUN_PERMIT_N",
+          "function": "Pin_1_1",
+          "type": "passive"
+        },
+        "2": {
+          "net": "GND",
+          "function": "Pin_2_2",
+          "type": "passive"
+        }
+      }
+    },
+    "JP3": {
+      "value": "BOOT / HWB",
+      "pins": {
+        "1": {
+          "net": "/HWB_N",
+          "function": "Pin_1_1",
+          "type": "passive"
+        },
+        "2": {
+          "net": "GND",
+          "function": "Pin_2_2",
+          "type": "passive"
+        }
+      }
+    },
+    "JP4": {
+      "value": "USER 0",
+      "pins": {
+        "1": {
+          "net": "/USER0_N",
+          "function": "Pin_1_1",
+          "type": "passive"
+        },
+        "2": {
+          "net": "GND",
+          "function": "Pin_2_2",
+          "type": "passive"
+        }
+      }
+    },
+    "JP5": {
+      "value": "USER 1",
+      "pins": {
+        "1": {
+          "net": "/USER1_N",
+          "function": "Pin_1_1",
+          "type": "passive"
+        },
+        "2": {
+          "net": "GND",
+          "function": "Pin_2_2",
+          "type": "passive"
+        }
+      }
+    },
+    "JP6": {
+      "value": "RESET",
+      "pins": {
+        "1": {
+          "net": "/RESET_N",
+          "function": "Pin_1_1",
+          "type": "passive"
+        },
+        "2": {
+          "net": "GND",
+          "function": "Pin_2_2",
+          "type": "passive"
+        }
+      }
+    },
+    "J3": {
+      "value": "AVR_JTAG",
+      "pins": {
+        "1": {
+          "net": "/JTAG_TCK",
+          "function": "Pin_1_1",
+          "type": "passive"
+        },
+        "2": {
+          "net": "GND",
+          "function": "Pin_2_2",
+          "type": "passive"
+        },
+        "3": {
+          "net": "/JTAG_TDO",
+          "function": "Pin_3_3",
+          "type": "passive"
+        },
+        "4": {
+          "net": "+5V",
+          "function": "Pin_4_4",
+          "type": "passive"
+        },
+        "5": {
+          "net": "/JTAG_TMS",
+          "function": "Pin_5_5",
+          "type": "passive"
+        },
+        "6": {
+          "net": "/RESET_N",
+          "function": "Pin_6_6",
+          "type": "passive"
+        },
+        "7": {
+          "net": "unconnected-(J3-Pin_7-Pad7)",
+          "function": "Pin_7_7",
+          "type": "passive+no_connect"
+        },
+        "8": {
+          "net": "unconnected-(J3-Pin_8-Pad8)",
+          "function": "Pin_8_8",
+          "type": "passive+no_connect"
+        },
+        "9": {
+          "net": "/JTAG_TDI",
+          "function": "Pin_9_9",
+          "type": "passive"
+        },
+        "10": {
+          "net": "GND",
+          "function": "Pin_10_10",
+          "type": "passive"
+        }
+      }
+    },
+    "J4": {
+      "value": "AVR_ISP",
+      "pins": {
+        "1": {
+          "net": "/ISP_MISO",
+          "function": "Pin_1_1",
+          "type": "passive"
+        },
+        "2": {
+          "net": "+5V",
+          "function": "Pin_2_2",
+          "type": "passive"
+        },
+        "3": {
+          "net": "/ISP_SCK",
+          "function": "Pin_3_3",
+          "type": "passive"
+        },
+        "4": {
+          "net": "/ISP_MOSI",
+          "function": "Pin_4_4",
+          "type": "passive"
+        },
+        "5": {
+          "net": "/RESET_N",
+          "function": "Pin_5_5",
+          "type": "passive"
+        },
+        "6": {
+          "net": "GND",
+          "function": "Pin_6_6",
+          "type": "passive"
+        }
+      }
+    },
+    "J5": {
+      "value": "UART_5V_TTL",
+      "pins": {
+        "1": {
+          "net": "GND",
+          "function": "Pin_1_1",
+          "type": "passive"
+        },
+        "2": {
+          "net": "/UART_TX",
+          "function": "Pin_2_2",
+          "type": "passive"
+        },
+        "3": {
+          "net": "/UART_RX",
+          "function": "Pin_3_3",
+          "type": "passive"
+        }
+      }
+    },
+    "J16": {
+      "value": "LINK_IN",
+      "pins": {
+        "1": {
+          "net": "/VIN_RAW",
+          "function": "Pin_1_1",
+          "type": "passive"
+        },
+        "2": {
+          "net": "GND",
+          "function": "Pin_2_2",
+          "type": "passive"
+        },
+        "3": {
+          "net": "/I2C_SCL_SPARE",
+          "function": "Pin_3_3",
+          "type": "passive"
+        },
+        "4": {
+          "net": "GND",
+          "function": "Pin_4_4",
+          "type": "passive"
+        },
+        "5": {
+          "net": "/I2C_SDA_SPARE",
+          "function": "Pin_5_5",
+          "type": "passive"
+        }
+      }
+    },
+    "J17": {
+      "value": "LINK_OUT",
+      "pins": {
+        "1": {
+          "net": "/VIN_RAW",
+          "function": "Pin_1_1",
+          "type": "passive"
+        },
+        "2": {
+          "net": "GND",
+          "function": "Pin_2_2",
+          "type": "passive"
+        },
+        "3": {
+          "net": "/I2C_SCL_SPARE",
+          "function": "Pin_3_3",
+          "type": "passive"
+        },
+        "4": {
+          "net": "GND",
+          "function": "Pin_4_4",
+          "type": "passive"
+        },
+        "5": {
+          "net": "/I2C_SDA_SPARE",
+          "function": "Pin_5_5",
+          "type": "passive"
+        }
+      }
+    }
+  },
+  "conclusions": [
+    "Fresh export and stored netlist match all reviewed component metadata and pin net/function/type records.",
+    "All net assignments match across complete fresh and stored netlists.",
+    "PB0 feeds active-low decoder E1: HIGH is inhibit; LOW permits selection subject to the independent JP2 and reset gates.",
+    "PB4/PB5/PB6 feed A0/A1/A2. Change address while inhibited and preserve all other PORTB bits.",
+    "JP1 and JP2 lack MCU readback. Commanded-state reporting cannot establish installed jumpers, coil power or contact operation.",
+    "J16 and J17 expose raw power, control ground and I2C only; they do not carry analog COMMON paths."
+  ],
+  "firmware_static_review": {
+    "scope": "Source and compiled AVR disassembly inspection only; no MCU execution or physical relay test.",
+    "inputs": [
+      {
+        "path": "/workspace/scratch/e76ffc6612da/output/TalonPath-8_REVA4_Firmware_0.1.0/firmware/core/talon.c",
+        "sha256": "7fbc7b5698fde1a7ec61e8fd8d4719f428eae4bbf29f61d15065d954b1a4d983"
+      },
+      {
+        "path": "/workspace/scratch/e76ffc6612da/output/TalonPath-8_REVA4_Firmware_0.1.0/firmware/core/talon.h",
+        "sha256": "c4087444e42074a15905ebd6ae952af7067d7a64c3446d49a9e431474e289e89"
+      },
+      {
+        "path": "/workspace/scratch/e76ffc6612da/output/TalonPath-8_REVA4_Firmware_0.1.0/firmware/avr/main.c",
+        "sha256": "9ba477f58d3dde05981e0c8206a9a512e92e5de51daee0c2175bab507d1a3fd9"
+      },
+      {
+        "path": "/workspace/scratch/e76ffc6612da/output/TalonPath-8_REVA4_Firmware_0.1.0/firmware/avr/Config/LUFAConfig.h",
+        "sha256": "d3b23a86c0c323289d2729e67954c8e2ef45da003838babc38191a2341f7c8de"
+      },
+      {
+        "path": "/workspace/scratch/e76ffc6612da/output/TalonPath-8_REVA4_Firmware_0.1.0/firmware/avr/Descriptors.c",
+        "sha256": "92ece176e8f400432ada84c045092134e8799b901630d093ae7d1211872608b5"
+      },
+      {
+        "path": "/workspace/scratch/e76ffc6612da/output/TalonPath-8_REVA4_Firmware_0.1.0/firmware/avr/build/talonpath8-diag.elf",
+        "sha256": "1b472df1e89f53c5c0554c2b0c0c4649b80a29a990bead50941eab2faa0056c5"
+      },
+      {
+        "path": "/workspace/scratch/e76ffc6612da/output/TalonPath-8_REVA4_Firmware_0.1.0/firmware/avr/BUILD_AND_PROGRAM.md",
+        "sha256": "0b44cfe5846522f9e58f7c8a6639cebf69807a1b62b2ffa6fe76e4f0f8b5114b"
+      }
+    ],
+    "disassembly_path": "/workspace/scratch/e76ffc6612da/verification/talonpath8_disassembly.txt",
+    "findings": [
+      {
+        "check": "Startup inhibit ordering",
+        "result": "pass",
+        "evidence": "early_inhibit .init3 at ELF 0x16A sets PORTB bit 0 HIGH, then DDRB bit 0 output; precedes initialized-global setup and main."
+      },
+      {
+        "check": "Reset cause/watchdog startup",
+        "result": "pass_by_inspection",
+        "evidence": "Captures MCUSR into .noinit, clears MCUSR, disables watchdog before ordinary initialization; later enables nominal 250ms watchdog."
+      },
+      {
+        "check": "Address port mask",
+        "result": "pass",
+        "evidence": "drive_address high-inhibits and writes only PB4-6 address while preserving PB1-3/PB7; compiled operations reviewed."
+      },
+      {
+        "check": "Permit-vs-disconnect race",
+        "result": "pass_by_inspection",
+        "evidence": "Only direct compiled PB0-clear instruction is in drive_inhibit (ELF 0x21C), guarded atomically by live output/session/link/USB state and no transport fault."
+      },
+      {
+        "check": "USB event shutdown",
+        "result": "pass_by_inspection",
+        "evidence": "Disconnect/reset/suspend/DTR-down invalidate_link directly asserts inhibit and invalidates output gate before main-loop core cancellation."
+      },
+      {
+        "check": "Core selector and cancellation",
+        "result": "pass_by_inspection",
+        "evidence": "One target 1..8; inhibit before address; nonblocking release/operate phases; OPEN ALL/fault cancels pending target; no restore on reset/reconnect."
+      },
+      {
+        "check": "Reported state honesty",
+        "result": "pass",
+        "evidence": "CMD_CH/CMD_INHIBIT and CONTACTS=UNVERIFIED; immutable serial explicitly UNPROVISIONED."
+      },
+      {
+        "check": "Initial hardware scope",
+        "result": "pass",
+        "evidence": "TWI disabled, PD0/PD1 internal pull-ups off, nonzero jumper index cannot select; chain marked unsupported."
+      },
+      {
+        "check": "Blocking and expiry exposure",
+        "result": "pass_by_inspection",
+        "evidence": "Bounded 16-byte receive budget, nonblocking endpoint transmit queue, overrun inhibits outputs, monotonic unsigned elapsed intervals."
+      },
+      {
+        "check": "Session documentation",
+        "result": "corrected_and_verified",
+        "evidence": "Programming handoff now states endpoint-bank discard does not flush host-side/in-flight requests, requires host-side cancellation/discard before LINK_READY, and warns the diagnostic protocol has no transaction/session tokens."
+      }
+    ],
+    "limits": [
+      "Static checks do not establish physical GPIO timing, contact behavior, watchdog recovery, USB enumeration/suspend operation or complete race freedom.",
+      "Startup guarantee begins at this application; unknown bootloader/fuse/reset configuration remains an EE/PCB programming review item.",
+      "50ms release and operate intervals, 5s host lease and nominal timer/watchdog settings are diagnostic choices pending hardware qualification.",
+      "No chain operation or USB production identity is established by this review."
+    ]
+  }
+}

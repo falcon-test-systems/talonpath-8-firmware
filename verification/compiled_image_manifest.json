@@ -1,0 +1,26 @@
+{
+  "firmware": "0.1.1-diag",
+  "hardware": "TalonPath-8 REVA.4",
+  "usb_identity": "1209:0001 PRIVATE IN-HOUSE TEST ONLY",
+  "compiler": "Microchip AVR 8-bit GNU Toolchain 4.0.0_52 / AVR-GCC 15.1.0 (Linux)",
+  "bench_tested": false,
+  "flash_bytes": 8784,
+  "static_sram_bytes": 1304,
+  "files": [
+    {
+      "path": "firmware/avr/build/talonpath8-diag.elf",
+      "size_bytes": 35300,
+      "sha256": "a0f42ac9643a36fbfbd0b99982fc20ef1aa1d3a5dd183541ff13305623f2ec52"
+    },
+    {
+      "path": "firmware/avr/build/talonpath8-diag.hex",
+      "size_bytes": 24731,
+      "sha256": "c6dc95792f882f55e22f76d0d7fa01a98b5b038c3751af682a2a332f56470a85"
+    },
+    {
+      "path": "firmware/avr/build/talonpath8-diag.map",
+      "size_bytes": 61269,
+      "sha256": "da02b567565b5436f44b72073c8793b58e7e934c871fe3e98ff1171d74898559"
+    }
+  ]
+}
